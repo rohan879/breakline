@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    name: python (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove internal docs
+        run: rm -rf docs
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Build engine
+        if: hashFiles('engine/CMakeLists.txt') != ''
+        run: |
+          cmake -S engine -B build/engine -DCMAKE_BUILD_TYPE=Release -DBREAKLINE_NATIVE=OFF
+          cmake --build build/engine -j
+      - name: Lint
+        run: |
+          uv run ruff check
+          uv run ruff format --check
+      - name: Test
+        run: uv run pytest -q -m "not network and not llm"
+      - name: Verify showcase replay
+        if: hashFiles('web/public/replays/sessions/*/session.json') != ''
+        run: |
+          for session in web/public/replays/sessions/*; do
+            if [ -d "$session" ]; then
+              uv run breakline verify "$session"
+            fi
+          done
+
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove internal docs
+        run: rm -rf docs
+      - name: Set up Node
+        if: hashFiles('web/package-lock.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies
+        if: hashFiles('web/package-lock.json') != ''
+        run: npm --prefix web ci
+      - name: Lint
+        if: hashFiles('web/package.json') != ''
+        run: npm --prefix web run lint
+      - name: Typecheck
+        if: hashFiles('web/package.json') != ''
+        run: npm --prefix web run typecheck
+      - name: Test
+        if: hashFiles('web/package.json') != ''
+        run: npm --prefix web test
+      - name: Build replay
+        if: hashFiles('web/package.json') != ''
+        run: npm --prefix web run build:replay
+      - name: Playwright smoke test
+        if: hashFiles('web/playwright.config.*') != ''
+        run: npm --prefix web run e2e
+
+  hygiene:
+    name: hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove internal docs
+        run: rm -rf docs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Repository checks
+        run: python scripts/check_repo.py

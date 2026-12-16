@@ -1,0 +1,16 @@
+.venv/
+data/raw/
+var/
+build/
+breakline/engine/_lib/
+web/node_modules/
+web/dist/
+.env
+.claude/settings.local.json
+.claude/commands/
+spikes/breakline/work/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/

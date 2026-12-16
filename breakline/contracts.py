@@ -1,0 +1,432 @@
+"""Shared data contracts (authoritative). Change only via the team contract-change rule."""
+from __future__ import annotations
+
+from typing import Annotated, Literal, Union
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Coord = tuple[float, float]
+Bank = Literal["left", "right"]
+ElementKind = Literal["wall", "embankment", "demountable"]
+WindowName = Literal["screen", "full"]
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# ---------- site pack ----------
+class GridSpec(Model):
+    rows: int
+    cols: int
+    dx: float
+    x0: float
+    y_top: float
+    crs: Literal["EPSG:27700"] = "EPSG:27700"
+
+
+class EdgeBoundary(Model):
+    edge: Literal["N", "S", "E", "W"]
+    start: int
+    end: int
+    kind: Literal["inflow", "stage", "free"]
+    free_slope: float | None = None
+
+
+class RatingCurve(Model):
+    z0: float
+    a: float
+    b: float
+
+
+class AreaInfo(Model):
+    id: str
+    name: str
+    building_count: int
+    property_count: int
+    bank: Bank
+    chainage_m: tuple[float, float]
+
+
+class BankInfo(Model):
+    bank: Bank
+    length_m: float
+
+
+class GaugeInfo(Model):
+    station_id: str              # EA hydrology station reference
+    name: str
+    xy: Coord                    # gauge location (may lie outside the grid, e.g. upstream)
+    level_datum_m_aod: float     # stage (m AOD) = reported level + datum
+
+
+class ClimateAllowance(Model):
+    label: str                   # e.g. "2080s central"
+    uplift_pct: float            # peak-flow allowance for the site's management catchment
+
+
+class SiteManifest(Model):
+    schema_version: Literal[1] = 1
+    site_id: str
+    name: str
+    river: str
+    grid: GridSpec
+    render_grid: GridSpec
+    boundaries: list[EdgeBoundary]
+    manning_n: float
+    bed_depth_m: float
+    initial_slope: float
+    active_max_z: float
+    max_depth_m: float
+    dt_s: float
+    rating: RatingCurve | None
+    gauge: GaugeInfo
+    climate_allowances: list[ClimateAllowance]
+    banks: list[BankInfo]
+    setbacks_m: list[int]
+    areas: list[AreaInfo]
+    events: list[str]
+    validation_events: list[str]
+    default_event: str
+    building_count: int
+    property_count: int
+    attribution: list[str]
+    limitations: list[str]
+    built_utc: str
+
+
+class BankProfiles(Model):
+    step_m: float
+    # profiles[bank][str(setback_m)] = ground level (m AOD) at chainage 0, step, 2*step, ...
+    profiles: dict[Bank, dict[str, list[float | None]]]
+
+
+class EventSeries(Model):
+    t_s: list[float]
+    inflow_m3s: list[float]
+    stage_ref_m: list[float]
+    stage_down_m: list[float] | None = None
+
+
+class Window(Model):
+    start_s: float
+    end_s: float
+
+
+class Event(Model):
+    event_id: str
+    label: str
+    start_utc: str
+    peak_utc: str
+    peak_inflow_m3s: float
+    series: EventSeries
+    screen_window: Window
+    full_window: Window
+    has_outline: bool
+    source: str
+
+
+# ---------- schemes ----------
+class BankElement(Model):
+    kind: ElementKind
+    bank: Bank
+    setback_m: int
+    from_ch_m: float
+    to_ch_m: float
+    crest_m_aod: float
+
+
+class PolylineElement(Model):
+    kind: ElementKind
+    coords: list[Coord] = Field(min_length=2)
+    crest_m_aod: float
+    source: Literal["ea_asset", "user", "baseline"]
+    ref: str | None = None
+
+
+class SchemeOrigin(Model):
+    kind: Literal["ai", "random", "nsga", "reference", "user", "baseline"]
+    strategist: str | None = None
+    model: str | None = None
+    round: int | None = None
+    parent_ids: list[str] = []
+
+
+class Scheme(Model):
+    scheme_id: str
+    label: str
+    bank_elements: list[BankElement] = []
+    polyline_elements: list[PolylineElement] = []
+    rationale: str = ""
+    origin: SchemeOrigin
+
+
+class ElementStats(Model):
+    index: int
+    kind: ElementKind
+    length_m: float
+    mean_height_m: float
+    max_height_m: float
+    footprint_cells: int
+    line: list[Coord] = []        # final element geometry incl. tie-ins (EPSG:27700), for export and 3D
+
+
+class Diagnostic(Model):
+    code: Literal[
+        # compiler (A)
+        "bad_setback", "bad_chainage", "too_short", "crest_too_low", "crest_too_high",
+        "crosses_channel", "crosses_building", "open_end", "too_many_elements", "outside_domain",
+        # impacts (B)
+        "overtopped", "outflanked", "transfers_flooding", "deeper_elsewhere", "downstream_rise",
+        "over_budget", "no_benefit", "priority_unprotected", "unstable_run",
+        # session (D)
+        "duplicate",
+    ]
+    severity: Literal["info", "warning", "critical"]
+    source: Literal["compiler", "impacts", "engine", "session"]
+    element_index: int | None = None
+    message: str
+    location: Coord | None = None
+    value: float | None = None
+
+
+# ---------- briefs, metrics, runs ----------
+class Brief(Model):
+    site_id: str
+    event_id: str
+    climate_uplift_pct: float = 0.0
+    budget_gbp: float
+    priority_areas: list[str] = []
+    max_new_flooded_properties: int = 0
+    max_downstream_rise_m: float = 0.05
+    notes: str = ""
+
+
+class RunMetrics(Model):
+    properties_affected: int          # units in buildings with water at the walls (depth >= 0.10 m)
+    properties_flooded: int           # units in buildings with water above floor level
+    properties_protected: int         # flooded in b-nothing, not flooded here
+    priority_protected: int           # properties_protected inside brief.priority_areas
+    properties_newly_flooded: int     # not flooded in b-nothing, flooded here
+    newly_wet_area_m2: float
+    deeper_area_m2: float
+    downstream_stage_change_m: float
+    cost_gbp: float
+    damage_gbp: float
+    damage_avoided_gbp: float
+    benefit_cost_ratio: float | None
+    within_budget: bool
+    feasible: bool
+    score: float
+    mass_error_pct: float
+    csi: float | None = None
+
+
+class RunRecord(Model):
+    run_id: str
+    scheme: Scheme
+    event_id: str
+    window: WindowName
+    climate_uplift_pct: float = 0.0
+    simulated: bool
+    metrics: RunMetrics | None
+    element_stats: list[ElementStats] = []
+    diagnostics: list[Diagnostic] = []
+    frames_file: str | None = None
+    sim_wall_s: float | None = None
+
+
+class FrameHeader(Model):
+    rows: int
+    cols: int
+    dx: float
+    x0: float
+    y_top: float
+    n_frames: int
+    frame_times_s: list[float]
+    depth_step_m: float = 0.05
+
+
+# ---------- sessions ----------
+class ArmConfig(Model):
+    # Fields left None are filled by the server from ARM_PRESETS (section 6a); stored sessions are fully resolved.
+    arm_id: Literal["ultrafast", "standard", "frontier", "oneshot", "random", "nsga", "hybrid", "manual", "ea", "nothing", "fixture"]
+    provider: Literal["fireworks", "anthropic", "none"] | None = None
+    proposer_model: str | None = None
+    feedback: bool | None = None
+    escalation: bool | None = None
+    max_session_usd: float | None = None
+    rounds: int = 8
+    strategists: int = 4
+    schemes_per_call: int = 4
+    verify_top: int = 4
+    seed: int = 0
+
+
+class SessionRequest(Model):
+    brief: Brief
+    arm: ArmConfig
+    title: str = ""
+
+
+class Health(Model):
+    ok: bool
+    engine: bool
+    proposer_model: str
+    fireworks: bool
+    anthropic: bool
+    nexus: bool
+
+
+class BriefParseRequest(Model):
+    site_id: str
+    text: str
+
+
+class SessionInfo(Model):
+    session_id: str
+    created_utc: str
+    site_id: str
+    brief: Brief
+    arm: ArmConfig
+    status: Literal["running", "completed", "failed", "cancelled"]
+    title: str = ""
+
+
+class SiteSummary(Model):
+    site_id: str
+    name: str
+    river: str
+    validated: bool               # csi >= 0.60
+    csi: float | None             # from bench/results/validation_<site>.json: primary (default) event, full window
+
+
+class DataIndex(Model):
+    sites: list[SiteSummary]
+    sessions: list[SessionInfo]
+
+
+class LlmCall(Model):
+    provider: Literal["fireworks", "anthropic", "nexus"]
+    model_requested: str
+    model_served: str
+    latency_s: float
+    ttft_s: float | None = None
+    tokens_in: int
+    tokens_cached: int = 0
+    tokens_out: int
+    cost_usd: float
+    ok: bool
+    error: str | None = None
+
+
+class RunRequest(Model):
+    site_id: str
+    event_id: str
+    window: WindowName = "screen"
+    climate_uplift_pct: float = 0.0
+    scheme: Scheme
+    brief: Brief | None = None
+
+
+class _Ev(Model):
+    seq: int
+    t: float
+
+
+class SessionStarted(_Ev):
+    type: Literal["session.started"] = "session.started"
+    session: SessionInfo
+
+
+class RoundStarted(_Ev):
+    type: Literal["round.started"] = "round.started"
+    round: int
+
+
+class ProposalsReceived(_Ev):
+    type: Literal["proposals.received"] = "proposals.received"
+    round: int
+    strategist: str
+    call: LlmCall | None
+    schemes: list[Scheme]
+    parse_errors: list[str] = []
+
+
+class RunCompleted(_Ev):
+    type: Literal["run.completed"] = "run.completed"
+    round: int | None
+    record: RunRecord
+
+
+class RoundCompleted(_Ev):
+    type: Literal["round.completed"] = "round.completed"
+    round: int
+    best_run_id: str | None
+    best_score: float | None
+    round_llm_s: float
+    round_sim_s: float
+
+
+class Escalated(_Ev):
+    type: Literal["escalated"] = "escalated"
+    round: int
+    strategist: str
+    reason: str
+    model: str
+
+
+class VerificationStarted(_Ev):
+    type: Literal["verification.started"] = "verification.started"
+    run_ids: list[str]
+
+
+class SessionTotals(Model):
+    runs: int
+    rounds: int
+    llm_calls: int
+    llm_s: float
+    sim_s: float
+    tokens_in: int
+    tokens_out: int
+    cost_usd: dict[str, float]
+
+
+class SessionCompleted(_Ev):
+    type: Literal["session.completed"] = "session.completed"
+    shortlist: list[str]          # "v-..." run IDs (screen-window IDs when cancelled)
+    totals: SessionTotals
+    memo: str | None = None
+    cancelled: bool = False
+
+
+class SessionFailed(_Ev):
+    type: Literal["session.failed"] = "session.failed"
+    error: str
+
+
+SessionEvent = Annotated[
+    Union[SessionStarted, RoundStarted, ProposalsReceived, RunCompleted, RoundCompleted,
+          Escalated, VerificationStarted, SessionCompleted, SessionFailed],
+    Field(discriminator="type"),
+]
+
+
+# ---------- LLM output ----------
+class ProposedElement(Model):
+    kind: ElementKind
+    bank: Bank
+    setback_m: int
+    from_ch_m: float
+    to_ch_m: float
+    crest_m_aod: float
+
+
+class ProposedScheme(Model):
+    label: str = Field(max_length=60)
+    elements: list[ProposedElement] = Field(min_length=1, max_length=6)
+    rationale: str = Field(max_length=300)
+
+
+class ProposerOutput(Model):
+    schemes: list[ProposedScheme] = Field(min_length=1, max_length=8)
