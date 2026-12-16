@@ -60,7 +60,7 @@ def test_version_string() -> None:
     assert lib.bl_version() == b"breakline-engine 0.0.1"
 
 
-def test_run_skeleton_returns_invalid_arguments() -> None:
+def test_trivial_call_runs_without_edges_or_frames() -> None:
     lib = _lib.load()
 
     params = _lib.BlParams(
@@ -79,7 +79,7 @@ def test_run_skeleton_returns_invalid_arguments() -> None:
     dem = (ctypes.c_float * 1)(5.0)
     h0 = (ctypes.c_float * 1)(0.0)
     inflow_q = (ctypes.c_float * 1)(0.0)
-    out_max_h = (ctypes.c_float * 1)()
+    out_max_h = (ctypes.c_float * 1)(-1.0)
     out_stats = (ctypes.c_double * 4)()
 
     result = lib.bl_run(
@@ -95,4 +95,9 @@ def test_run_skeleton_returns_invalid_arguments() -> None:
         out_stats,
     )
 
-    assert result == 2
+    assert result == 0
+    assert out_max_h[0] == 0.0
+    assert out_stats[0] == 0.0
+    assert out_stats[1] == 0.0
+    assert out_stats[2] == 0.0
+    assert out_stats[3] == 0.0
