@@ -34,8 +34,6 @@ def test_help_lists_all_commands() -> None:
 @pytest.mark.parametrize(
     "args",
     [
-        ["site", "build", "tiny"],
-        ["site", "check", "tiny"],
         ["sim", "run", "tiny", "--event", "nov2000"],
         ["sim", "bench", "tiny"],
         ["validate", "tiny"],

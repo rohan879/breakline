@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import typer
 
-from breakline.cli._common import not_implemented
+from breakline.sites.build.tiny import build_tiny
+from breakline.sites.check import SiteCheckError, check
 
 site_app = typer.Typer(help="Build and check site packs.")
 
@@ -15,10 +16,20 @@ def build(
     refresh: bool = typer.Option(False, "--refresh", help="Refetch cached raw data."),
 ) -> None:
     """Fetch raw data and write sitepacks/<site_id>/."""
-    not_implemented()
+    if site_id == "tiny":
+        out = build_tiny()
+        typer.echo(f"built {out}")
+        return
+    typer.echo(f"unknown site: {site_id}", err=True)
+    raise typer.Exit(code=1)
 
 
 @site_app.command("check")
-def check(site_id: str = typer.Argument(..., help="Site ID.")) -> None:
+def check_cmd(site_id: str = typer.Argument(..., help="Site ID.")) -> None:
     """Validate a site pack against the contract."""
-    not_implemented()
+    try:
+        result = check(site_id)
+    except (SiteCheckError, FileNotFoundError) as exc:
+        typer.echo(f"fail: {exc}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(result.summary())

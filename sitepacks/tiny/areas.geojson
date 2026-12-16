@@ -1,0 +1,73 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "east",
+        "name": "East"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              310.0,
+              186.0
+            ],
+            [
+              386.0,
+              186.0
+            ],
+            [
+              386.0,
+              230.0
+            ],
+            [
+              310.0,
+              230.0
+            ],
+            [
+              310.0,
+              186.0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "west",
+        "name": "West"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              100.0,
+              90.0
+            ],
+            [
+              180.0,
+              90.0
+            ],
+            [
+              180.0,
+              134.0
+            ],
+            [
+              100.0,
+              134.0
+            ],
+            [
+              100.0,
+              90.0
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

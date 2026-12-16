@@ -1,0 +1,461 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": 0,
+        "units": 1,
+        "area_id": "east",
+        "ground_m_aod": 18.682,
+        "floor_m_aod": 18.882,
+        "footprint_m2": 100.0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              319.0,
+              215.0
+            ],
+            [
+              329.0,
+              215.0
+            ],
+            [
+              329.0,
+              225.0
+            ],
+            [
+              319.0,
+              225.0
+            ],
+            [
+              319.0,
+              215.0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": 1,
+        "units": 1,
+        "area_id": "east",
+        "ground_m_aod": 18.97,
+        "floor_m_aod": 19.17,
+        "footprint_m2": 100.0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              343.0,
+              215.0
+            ],
+            [
+              353.0,
+              215.0
+            ],
+            [
+              353.0,
+              225.0
+            ],
+            [
+              343.0,
+              225.0
+            ],
+            [
+              343.0,
+              215.0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": 2,
+        "units": 1,
+        "area_id": "east",
+        "ground_m_aod": 19.258,
+        "floor_m_aod": 19.458,
+        "footprint_m2": 100.0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              367.0,
+              215.0
+            ],
+            [
+              377.0,
+              215.0
+            ],
+            [
+              377.0,
+              225.0
+            ],
+            [
+              367.0,
+              225.0
+            ],
+            [
+              367.0,
+              215.0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": 3,
+        "units": 1,
+        "area_id": "east",
+        "ground_m_aod": 18.672,
+        "floor_m_aod": 18.872,
+        "footprint_m2": 100.0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              319.0,
+              191.0
+            ],
+            [
+              329.0,
+              191.0
+            ],
+            [
+              329.0,
+              201.0
+            ],
+            [
+              319.0,
+              201.0
+            ],
+            [
+              319.0,
+              191.0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": 4,
+        "units": 1,
+        "area_id": "east",
+        "ground_m_aod": 18.96,
+        "floor_m_aod": 19.16,
+        "footprint_m2": 100.0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              343.0,
+              191.0
+            ],
+            [
+              353.0,
+              191.0
+            ],
+            [
+              353.0,
+              201.0
+            ],
+            [
+              343.0,
+              201.0
+            ],
+            [
+              343.0,
+              191.0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": 5,
+        "units": 1,
+        "area_id": "east",
+        "ground_m_aod": 19.248,
+        "floor_m_aod": 19.448,
+        "footprint_m2": 100.0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              367.0,
+              191.0
+            ],
+            [
+              377.0,
+              191.0
+            ],
+            [
+              377.0,
+              201.0
+            ],
+            [
+              367.0,
+              201.0
+            ],
+            [
+              367.0,
+              191.0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": 6,
+        "units": 1,
+        "area_id": "west",
+        "ground_m_aod": 19.123,
+        "floor_m_aod": 19.323,
+        "footprint_m2": 100.0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              111.0,
+              119.0
+            ],
+            [
+              121.0,
+              119.0
+            ],
+            [
+              121.0,
+              129.0
+            ],
+            [
+              111.0,
+              129.0
+            ],
+            [
+              111.0,
+              119.0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": 7,
+        "units": 1,
+        "area_id": "west",
+        "ground_m_aod": 18.835,
+        "floor_m_aod": 19.035,
+        "footprint_m2": 100.0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              135.0,
+              119.0
+            ],
+            [
+              145.0,
+              119.0
+            ],
+            [
+              145.0,
+              129.0
+            ],
+            [
+              135.0,
+              129.0
+            ],
+            [
+              135.0,
+              119.0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": 8,
+        "units": 1,
+        "area_id": "west",
+        "ground_m_aod": 18.547,
+        "floor_m_aod": 18.747,
+        "footprint_m2": 100.0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              159.0,
+              119.0
+            ],
+            [
+              169.0,
+              119.0
+            ],
+            [
+              169.0,
+              129.0
+            ],
+            [
+              159.0,
+              129.0
+            ],
+            [
+              159.0,
+              119.0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": 9,
+        "units": 1,
+        "area_id": "west",
+        "ground_m_aod": 19.114,
+        "floor_m_aod": 19.314,
+        "footprint_m2": 100.0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              111.0,
+              95.0
+            ],
+            [
+              121.0,
+              95.0
+            ],
+            [
+              121.0,
+              105.0
+            ],
+            [
+              111.0,
+              105.0
+            ],
+            [
+              111.0,
+              95.0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": 10,
+        "units": 1,
+        "area_id": "west",
+        "ground_m_aod": 18.826,
+        "floor_m_aod": 19.026,
+        "footprint_m2": 100.0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              135.0,
+              95.0
+            ],
+            [
+              145.0,
+              95.0
+            ],
+            [
+              145.0,
+              105.0
+            ],
+            [
+              135.0,
+              105.0
+            ],
+            [
+              135.0,
+              95.0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": 11,
+        "units": 1,
+        "area_id": "west",
+        "ground_m_aod": 18.538,
+        "floor_m_aod": 18.738,
+        "footprint_m2": 100.0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              159.0,
+              95.0
+            ],
+            [
+              169.0,
+              95.0
+            ],
+            [
+              169.0,
+              105.0
+            ],
+            [
+              159.0,
+              105.0
+            ],
+            [
+              159.0,
+              95.0
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}
