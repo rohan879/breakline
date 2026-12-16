@@ -1,0 +1,49 @@
+# breakline/sites/config/bewdley.yaml
+site_id: bewdley
+name: Bewdley
+river: River Severn
+bbox: [377550, 275370, 378958, 276650] # x0, y0, x1, y1 (EPSG:27700); spike crop
+dx: 8
+render_dx: 2
+flow_axis: NS # river runs N->S; banks traced per row (§4.4)
+os_tile: SO
+gauge:
+  station_id: "2001"
+  name: Bewdley
+  level_measure: 8820d897-a09e-4857-8095-5834fee6962f-level-i-900-m-qualified
+  flow_measure: 8820d897-a09e-4857-8095-5834fee6962f-flow-i-900-m3s-qualified
+  xy: null # null = take from station metadata; fallback: channel centre 485 m south of north edge
+  level_datum_m_aod: 17.0
+channel:
+  max_z: 19.0 # LiDAR water surface below this = channel candidate
+  keep: row_window # spike rule: per row, keep channel cells within row_window_m west of the row's easternmost channel cell (drops the western tributary)
+  row_window_m: 105
+  bed_depth_m: 1.6
+boundaries:
+  inflow_edge: N # channel cells on row 0
+  outflow_edge: S # channel cells on last row
+  outflow_kind: stage # stage_down = stage_ref - initial_slope * chan_dist(edge) = stage_ref - 0.32 for Bewdley
+  outflow_pad_cells: 3 # spike: stage edge spans the outlet channel cells +/- 3 cells
+  floodplain_edges: wall # spike behaviour; "free" is a P2 experiment only
+manning_n: 0.035
+initial_slope: 4.03e-4 # 0.32 m over 795 m
+active_max_z: 26.0
+max_depth_m: 12.0
+dt_s: 0.45
+setbacks_m: [0, 16, 32, 64, 96]
+screen_hours: 6 # 9 if P2-A1's rule fires (ENGINE §4)
+events:
+  nov2000: {label: "November 2000", search: ["2000-10-28", "2000-11-12"], validate: true}
+  oct1998: {label: "October 1998", search: ["1998-10-25", "1998-11-05"], validate: true}
+  feb2020: {label: "February 2020", search: ["2020-02-15", "2020-03-05"], validate: auto} # true if an outline exists
+default_event: nov2000
+climate_allowances: # Severn Middle Worcestershire
+  - {label: "2050s central", uplift_pct: 15}
+  - {label: "2050s higher central", uplift_pct: 21}
+  - {label: "2080s central", uplift_pct: 30}
+  - {label: "2080s higher central", uplift_pct: 40}
+  - {label: "2080s upper end", uplift_pct: 67}
+ea_crest_fallback_m_aod: 22.9 # for assets with no crest (2025 Beales Corner): median Severnside crest
+limitations:
+  - "LiDAR (composite, post-2006) contains the permanent Severnside walls but not demountables."
+  - "Property counts are OS Open UPRN points inside buildings and include some non-dwellings."
