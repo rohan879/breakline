@@ -67,7 +67,9 @@ async function* replayEvents(
     if (speed !== Infinity) {
       const dueMs = (event.t / speed) * 1000;
       const elapsedMs = performance.now() - start;
-      await wait(dueMs - elapsedMs, signal);
+      // Timers run on whole milliseconds: round up so an event is never
+      // yielded before (now - start) * speed >= event.t.
+      await wait(Math.ceil(dueMs - elapsedMs), signal);
     }
     yield event;
   }

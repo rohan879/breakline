@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionEvent } from "../contracts";
 import { tinyBlfBytes } from "../lib/__fixtures__/blfBuilder";
+import { sessionA } from "../lib/__fixtures__/handwritten";
 import { createReplaySource } from "./replay";
 
 type FetchArgs = [RequestInfo | URL, RequestInit?];
@@ -139,6 +140,40 @@ describe("replay data source", () => {
       "round.completed",
       "session.completed",
     ]);
+  });
+
+  it("emits a hand-written session in seq order at 8x its t spacing", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const jsonl = sessionA.map((event) => JSON.stringify(event)).join("\n");
+    stubFetch(async () => new Response(jsonl, { status: 200 }));
+    const source = createReplaySource();
+    const controller = new AbortController();
+    const seen: Array<{ seq: number; at: number }> = [];
+    const run = (async () => {
+      for await (const event of source.events("handwritten-a", {
+        speed: 8,
+        signal: controller.signal,
+      })) {
+        seen.push({ seq: event.seq, at: performance.now() });
+      }
+    })();
+
+    const lastEvent = sessionA[sessionA.length - 1]!;
+    const totalMs = (lastEvent.t / 8) * 1000 + 10;
+    for (let elapsed = 0; elapsed <= totalMs; elapsed += 1) {
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    await run;
+
+    expect(seen.map((item) => item.seq)).toEqual(
+      sessionA.map((event) => event.seq),
+    );
+    const expectedAt = sessionA.map((event) => (event.t / 8) * 1000);
+    seen.forEach((item, index) => {
+      const due = expectedAt[index]!;
+      expect(item.at).toBeGreaterThanOrEqual(due);
+      expect(item.at - due).toBeLessThan(2);
+    });
   });
 
   it("yields every event at once at speed infinity, never synthesising", async () => {
