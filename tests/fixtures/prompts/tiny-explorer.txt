@@ -1,0 +1,42 @@
+SITE CONTEXT: Tiny (tiny), Synthetic, event synth.
+Banks: left 320 m, right 320 m. Allowed setbacks (m): 0, 16, 32.
+
+Bank table (m AOD, every 50 m; blank = no data):
+left: ch | ground@0 | ground@16 | ground@32 | peak WL (no scheme)
+0 | 16.5 | 18.2 | 18.4 | 19.5
+50 | 16.5 | 18.2 | 18.4 | 19.5
+100 | 16.5 | 18.2 | 18.3 | 19.5
+150 | 16.5 | 18.1 | 18.3 | 19.5
+200 | 16.4 | 18.1 | 18.3 | 19.5
+250 | 16.4 | 18.1 | 18.3 | 19.5
+300 | 16.4 | 18.1 | 18.3 | 19.5
+right: ch | ground@0 | ground@16 | ground@32 | peak WL (no scheme)
+0 | 16.5 | 18.2 | 18.4 | 19.5
+50 | 16.5 | 18.2 | 18.4 | 19.5
+100 | 16.5 | 18.2 | 18.3 | 19.5
+150 | 16.5 | 18.1 | 18.3 | 19.5
+200 | 16.4 | 18.1 | 18.3 | 19.5
+250 | 16.4 | 18.1 | 18.3 | 19.5
+300 | 16.4 | 18.1 | 18.3 | 19.5
+
+Areas (id | name | bank | chainage m | properties | flooded with no scheme):
+east | East | left | 90–134 | 6 | 6
+west | West | right | 186–230 | 6 | 6
+
+Existing EA defences: none.
+
+Unit costs (GBP 2025, screening estimate rounded to £10,000):
+wall: h < 1.2 m 2,200/m; 1.2-2.1 m 4,500/m; >= 2.1 m 5,540/m
+demountable: 4,200/m
+embankment: area = h*(3+3h) m2 per m; fill volume < 500 m3 291/m3; 500-5,000 m3 146/m3; 5,000-15,000 m3 99/m3; > 15,000 m3 51/m3
+Constrained urban riverside factor: 6.0 when a building is within 50 m of the line.
+
+Budget: £2,000,000
+
+Budget £2,000,000. Priority areas: East. Event: Synthetic (+0% flow). Constraints: no more than 0 properties newly flooded; downstream rise ≤ 0.05 m. Notes:
+
+STRATEGIST: explorer
+Explore: propose schemes that differ clearly from the current best (other bank, other setbacks, combinations). Test one hypothesis per scheme and say which in the rationale.
+
+Respond only with JSON matching the schema.
+Return exactly 4 new schemes as JSON. Do not repeat an evaluated scheme. Each rationale: what it protects and why it should avoid the listed failures (≤ 300 characters).

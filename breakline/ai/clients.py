@@ -6,6 +6,7 @@ import asyncio
 import logging
 import random
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -121,7 +122,11 @@ def _has_usage(attempt: _Attempt) -> bool:
 
 
 def _validate_output(
-    schema: type[BaseModel], attempt: _Attempt, *, require_usage: bool
+    schema: type[BaseModel],
+    attempt: _Attempt,
+    *,
+    require_usage: bool,
+    normalise: Callable[[str], str] | None = None,
 ) -> tuple[BaseModel | None, str | None, str]:
     """Return (parsed, error, kind) where kind is ``ok``, ``retry`` or ``terminal``.
 
@@ -142,8 +147,9 @@ def _validate_output(
         return None, f"unexpected finish_reason {attempt.finish_reason}", "retry"
     if not attempt.raw_text.strip():
         return None, "empty response", "retry"
+    text = normalise(attempt.raw_text) if normalise is not None else attempt.raw_text
     try:
-        return schema.model_validate_json(attempt.raw_text), None, "ok"
+        return schema.model_validate_json(text), None, "ok"
     except ValidationError as exc:
         return None, str(exc), "retry"
 
@@ -275,6 +281,7 @@ async def _complete_fireworks(
     seed: int | None,
     session_id: str | None,
     extra_headers: dict | None,
+    normalise: Callable[[str], str] | None = None,
 ) -> LlmResult:
     api_key = _require_key("FIREWORKS_API_KEY", settings.fireworks_api_key)
     # Fallbacks belong to the configured proposer model only: explicit models
@@ -363,7 +370,10 @@ async def _complete_fireworks(
                         break
 
                     parsed, error, kind = _validate_output(
-                        schema, attempt, require_usage=True
+                        schema,
+                        attempt,
+                        require_usage=True,
+                        normalise=normalise,
                     )
                     if kind == "ok":
                         return _result(
@@ -426,6 +436,7 @@ async def _complete_nexus(
     max_tokens: int,
     session_id: str | None,
     extra_headers: dict | None,
+    normalise: Callable[[str], str] | None = None,
 ) -> LlmResult:
     api_key = _require_key("NEXUS_API_KEY", settings.nexus_api_key)
     reservation = guard.reserve(
@@ -461,7 +472,9 @@ async def _complete_nexus(
                 error=attempt.error or f"HTTP {attempt.http_status}",
                 cost_usd=0.0,
             )
-        parsed, error, _kind = _validate_output(schema, attempt, require_usage=False)
+        parsed, error, _kind = _validate_output(
+            schema, attempt, require_usage=False, normalise=normalise
+        )
         logger.info("Nexus included usage")
         return _result(
             provider="nexus",
@@ -486,6 +499,7 @@ async def _complete_anthropic(
     max_tokens: int,
     session_id: str | None,
     extra_headers: dict | None,
+    normalise: Callable[[str], str] | None = None,
 ) -> LlmResult:
     api_key = _require_key("ANTHROPIC_API_KEY", settings.anthropic_api_key)
     # Thinking tokens count toward max_tokens: 700*n + 200 + 4000 for n schemes.
@@ -585,7 +599,9 @@ async def _complete_anthropic(
                 error=attempt.error or f"HTTP {attempt.http_status}",
                 cost_usd=cost,
             )
-        parsed, error, _kind = _validate_output(schema, attempt, require_usage=True)
+        parsed, error, _kind = _validate_output(
+            schema, attempt, require_usage=True, normalise=normalise
+        )
         return _result(
             provider="anthropic",
             model_requested=model,
@@ -610,6 +626,7 @@ async def complete_json(
     seed: int | None = None,
     session_id: str | None = None,
     extra_headers: dict | None = None,
+    normalise: Callable[[str], str] | None = None,
 ) -> LlmResult:
     """Call a provider and return the validated JSON object with its call record.
 
@@ -635,6 +652,7 @@ async def complete_json(
             seed=seed,
             session_id=session_id,
             extra_headers=extra_headers,
+            normalise=normalise,
         )
     if provider == "anthropic":
         return await _complete_anthropic(
@@ -647,6 +665,7 @@ async def complete_json(
             max_tokens=max_tokens,
             session_id=session_id,
             extra_headers=extra_headers,
+            normalise=normalise,
         )
     return await _complete_nexus(
         settings,
@@ -658,4 +677,5 @@ async def complete_json(
         max_tokens=max_tokens,
         session_id=session_id,
         extra_headers=extra_headers,
+        normalise=normalise,
     )
