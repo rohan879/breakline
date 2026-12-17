@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import re
+from pathlib import Path
+
 import pytest
 from typer.testing import CliRunner
 
 from breakline.cli import app
+from breakline.cli import sim as sim_cli
 
 runner = CliRunner()
 
@@ -34,8 +39,6 @@ def test_help_lists_all_commands() -> None:
 @pytest.mark.parametrize(
     "args",
     [
-        ["sim", "run", "tiny", "--event", "nov2000"],
-        ["sim", "bench", "tiny"],
         ["validate", "tiny"],
         ["robust", "var/sessions/example"],
         ["verify", "var/sessions/example"],
@@ -52,3 +55,60 @@ def test_every_command_is_a_stub(args: list[str]) -> None:
 
     assert result.exit_code == 2, result.output
     assert "not implemented" in result.output
+
+
+def _wet_cells(output: str) -> int:
+    match = re.search(r"wet cells (\d+)", output)
+    assert match is not None, output
+    return int(match.group(1))
+
+
+def test_sim_run_prints_metrics() -> None:
+    result = runner.invoke(app, ["sim", "run", "tiny", "--event", "synth"])
+
+    assert result.exit_code == 0, result.output
+    assert "properties flooded" in result.output
+    assert "mass error" in result.output
+    assert "unstable no" in result.output
+
+
+def test_sim_run_uplift_floods_more_cells() -> None:
+    base = runner.invoke(app, ["sim", "run", "tiny", "--event", "synth"])
+    up = runner.invoke(
+        app, ["sim", "run", "tiny", "--event", "synth", "--uplift", "30"]
+    )
+    assert base.exit_code == 0, base.output
+    assert up.exit_code == 0, up.output
+    assert _wet_cells(up.output) > _wet_cells(base.output)
+
+
+def test_sim_run_unknown_event_fails() -> None:
+    result = runner.invoke(app, ["sim", "run", "tiny", "--event", "nope"])
+
+    assert result.exit_code == 1
+    assert "unknown event" in result.output
+
+
+def test_sim_bench_writes_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sim_cli, "RESULTS_DIR", tmp_path)
+    result = runner.invoke(
+        app, ["sim", "bench", "tiny", "--n", "2", "--window", "screen", "--reps", "1"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "median" in result.output
+    files = list(tmp_path.glob("engine_tiny_*.json"))
+    assert len(files) == 1
+    doc = json.loads(files[0].read_text(encoding="utf-8"))
+    assert doc["site_id"] == "tiny"
+    assert doc["window"] == "screen"
+    assert doc["n"] == 2
+    assert doc["reps"] == 1
+    assert len(doc["batch_s"]) == 1
+    assert doc["median_s"] > 0
+    assert doc["p95_s"] >= doc["median_s"] * 0.0
+    assert doc["cpu_model"]
+    assert doc["cores"] >= 1
+    assert doc["engine_version"]

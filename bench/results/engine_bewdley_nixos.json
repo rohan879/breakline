@@ -1,0 +1,19 @@
+{
+  "site_id": "bewdley",
+  "host": "nixos",
+  "window": "screen",
+  "n": 16,
+  "reps": 3,
+  "cpu_model": "AMD Ryzen AI 9 HX PRO 370 w/ Radeon 890M",
+  "cores": 24,
+  "os": "Linux-7.3.8-x86_64-with-glibc2.44",
+  "engine_version": "breakline-engine 0.0.1",
+  "sim_workers": 16,
+  "batch_s": [
+    3.377016779006226,
+    3.3837045279942686,
+    3.4209243380028056
+  ],
+  "median_s": 3.3837045279942686,
+  "p95_s": 3.417202357001952
+}
