@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import time
 from dataclasses import replace
 
 import numpy as np
@@ -10,6 +11,7 @@ import pytest
 
 from breakline.config import get_settings
 from breakline.contracts import Event, Window
+from breakline.engine import batch
 from breakline.engine.batch import simulate_batch
 from breakline.engine.solver import (
     EngineError,
@@ -255,3 +257,108 @@ def test_batch_threaded_preserves_order(monkeypatch: pytest.MonkeyPatch) -> None
             np.testing.assert_array_equal(out.max_depth, single.max_depth)
     finally:
         get_settings.cache_clear()
+
+
+def _fake_simulate(delays: dict[int, float], calls: list[int], fail: int | None = None):
+    """Stand-in for solver.simulate that labels each dem by its first value."""
+
+    def fake(site, event, window, dem=None, **kwargs):
+        index = int(dem[0])
+        calls.append(index)
+        time.sleep(delays.get(index, 0.0))
+        if index == fail:
+            raise EngineError("engine rejected the inputs (bl_run returned 2)")
+        return f"out-{index}"
+
+    return fake
+
+
+def _labelled_dems(n: int) -> list[np.ndarray]:
+    return [np.array([float(i)]) for i in range(n)]
+
+
+@pytest.fixture
+def workers(monkeypatch: pytest.MonkeyPatch):
+    def set_workers(n: int) -> None:
+        monkeypatch.setenv("BREAKLINE_SIM_WORKERS", str(n))
+        get_settings.cache_clear()
+
+    yield set_workers
+    get_settings.cache_clear()
+
+
+def test_as_completed_yields_in_completion_order(
+    monkeypatch: pytest.MonkeyPatch, workers
+) -> None:
+    workers(2)
+    calls: list[int] = []
+    monkeypatch.setattr(batch, "simulate", _fake_simulate({0: 0.3}, calls))
+    got = list(
+        batch.simulate_batch_as_completed(TINY, EVENT, "screen", _labelled_dems(2))
+    )
+    assert got == [(1, "out-1"), (0, "out-0")]
+
+
+def test_simulate_batch_keeps_input_order_when_runs_finish_out_of_order(
+    monkeypatch: pytest.MonkeyPatch, workers
+) -> None:
+    workers(2)
+    calls: list[int] = []
+    monkeypatch.setattr(batch, "simulate", _fake_simulate({0: 0.3}, calls))
+    assert simulate_batch(TINY, EVENT, "screen", _labelled_dems(2)) == [
+        "out-0",
+        "out-1",
+    ]
+
+
+def test_as_completed_with_one_worker_yields_in_input_order(
+    monkeypatch: pytest.MonkeyPatch, workers
+) -> None:
+    workers(1)
+    calls: list[int] = []
+    monkeypatch.setattr(batch, "simulate", _fake_simulate({0: 0.1}, calls))
+    got = list(
+        batch.simulate_batch_as_completed(TINY, EVENT, "screen", _labelled_dems(3))
+    )
+    assert got == [(0, "out-0"), (1, "out-1"), (2, "out-2")]
+
+
+def test_as_completed_raises_engine_error(
+    monkeypatch: pytest.MonkeyPatch, workers
+) -> None:
+    workers(2)
+    calls: list[int] = []
+    monkeypatch.setattr(batch, "simulate", _fake_simulate({}, calls, fail=1))
+    with pytest.raises(EngineError):
+        list(
+            batch.simulate_batch_as_completed(TINY, EVENT, "screen", _labelled_dems(3))
+        )
+
+
+def test_as_completed_cancels_pending_runs_when_closed(
+    monkeypatch: pytest.MonkeyPatch, workers
+) -> None:
+    workers(2)
+    calls: list[int] = []
+    delays = {i: 0.1 for i in range(8)}
+    monkeypatch.setattr(batch, "simulate", _fake_simulate(delays, calls))
+    runs = batch.simulate_batch_as_completed(TINY, EVENT, "screen", _labelled_dems(8))
+    next(runs)
+    runs.close()
+    assert len(calls) < 8
+
+
+def test_as_completed_matches_single_runs_on_tiny(workers) -> None:
+    workers(4)
+    dems = []
+    for delta in (0.0, 0.5, 1.0):
+        dem = TINY.dem.copy()
+        dem[TINY.channel] -= delta
+        dems.append(dem)
+    got = dict(
+        batch.simulate_batch_as_completed(TINY, EVENT, "screen", dems, n_frames=0)
+    )
+    assert sorted(got) == [0, 1, 2]
+    for index, dem in enumerate(dems):
+        single = simulate(TINY, EVENT, "screen", dem=dem, n_frames=0)
+        np.testing.assert_array_equal(got[index].max_depth, single.max_depth)
