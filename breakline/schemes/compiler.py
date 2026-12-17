@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 from rasterio.features import rasterize
@@ -13,6 +13,7 @@ from shapely.geometry import LineString, mapping
 from breakline.contracts import (
     BankElement,
     Diagnostic,
+    ElementKind,
     ElementStats,
     PolylineElement,
     Scheme,
@@ -23,6 +24,7 @@ from breakline.schemes.geometry import (
     offset_landward,
     tie_in,
 )
+from breakline.schemes.templates import CREST_RAISES_M, template_catalogue
 from breakline.sites.sitepack import SitePack
 
 MAX_ELEMENTS = 6
@@ -34,6 +36,19 @@ FLOAT32_MAX = float(np.finfo(np.float32).max)
 EPS = 1e-9
 
 
+@dataclass(frozen=True)
+class TemplatePart:
+    """One constituent EA asset of a compiled template, for costing."""
+
+    asset_id: str
+    kind: ElementKind
+    crest_m_aod: float  # pack crest + raise
+    length_m: float  # full asset length, including any off-grid part
+    mean_height_m: float
+    max_height_m: float
+    footprint_cells: int
+
+
 @dataclass
 class CompiledScheme:
     scheme_id: str
@@ -43,6 +58,8 @@ class CompiledScheme:
     element_lines: list[LineString]
     stats: list[ElementStats]
     diagnostics: list[Diagnostic]  # source="compiler"
+    # Element index -> constituents, for template elements only.
+    template_parts: dict[int, list[TemplatePart]] = field(default_factory=dict)
 
     @property
     def feasible(self) -> bool:
@@ -174,8 +191,28 @@ def compile_scheme(site: SitePack, scheme: Scheme) -> CompiledScheme:
             )
         )
 
+    # Templates come only from the pack catalogue; an unknown ID or raise is invalid input.
+    templates = list(scheme.template_elements)
+    catalogue = template_catalogue(site) if templates else {}
+    seen: set[str] = set()
+    for template in templates:
+        if not isinstance(template.template_id, str) or (
+            template.template_id not in catalogue
+        ):
+            raise ValueError(
+                f"unknown template_id {template.template_id!r} for site "
+                f"{site.manifest.site_id}"
+            )
+        if template.template_id in seen:
+            raise ValueError(f"duplicate template_id {template.template_id!r}")
+        seen.add(template.template_id)
+        if template.crest_raise_m not in CREST_RAISES_M:
+            raise ValueError(
+                f"crest_raise_m {template.crest_raise_m!r} is not one of {CREST_RAISES_M}"
+            )
+
     # EA assets are as-built ground truth, and the EA baseline has more than 6 of them.
-    counted = sum(
+    counted = len(templates) + sum(
         1
         for element in elements
         if not (isinstance(element, PolylineElement) and element.source == "ea_asset")
@@ -517,6 +554,126 @@ def compile_scheme(site: SitePack, scheme: Scheme) -> CompiledScheme:
             )
         )
 
+    # Step 13: templates. As-built geometry from the pack, so building, channel
+    # and low-crest checks are warnings and the raise bound replaces the height check.
+    template_parts: dict[int, list[TemplatePart]] = {}
+    ground = site.dem.ravel().astype(np.float64)
+    for offset, template in enumerate(templates):
+        index = len(elements) + offset
+        line = catalogue[template.template_id]
+        mid = _point_at(line.line, 0.5)
+        loc_text = f"({mid[0]:.0f}, {mid[1]:.0f}) m"
+        cell_crest = np.full(grid.rows * grid.cols, -np.inf)
+        raw_mask = np.zeros((grid.rows, grid.cols), dtype=bool)
+        parts: list[TemplatePart] = []
+        lowest: tuple[float, str] | None = None
+        outside: tuple[float, float] | None = None
+        for asset in line.assets:
+            geometry = asset["geometry"]
+            crest = float(asset["crest_m_aod"]) + template.crest_raise_m
+            if outside is None:
+                outside = next(
+                    (
+                        (float(x), float(y))
+                        for part in getattr(geometry, "geoms", [geometry])
+                        for x, y in part.coords
+                        if not _inside_bbox(site, x, y)
+                    ),
+                    None,
+                )
+            mask = _rasterise_element(geometry, asset["kind"], grid)
+            raw_mask |= mask
+            cells = np.flatnonzero((mask & ~site.channel).ravel())
+            cell_crest[cells] = np.maximum(cell_crest[cells], crest)
+            heights = np.maximum(0.0, crest - ground[cells])
+            if cells.size:
+                margin = crest - float(np.median(ground[cells]))
+                if lowest is None or margin < lowest[0]:
+                    lowest = (margin, str(asset["asset_id"]))
+            parts.append(
+                TemplatePart(
+                    asset_id=str(asset["asset_id"]),
+                    kind=asset["kind"],
+                    crest_m_aod=crest,
+                    length_m=float(geometry.length),
+                    mean_height_m=float(heights.mean()) if cells.size else 0.0,
+                    max_height_m=float(heights.max()) if cells.size else 0.0,
+                    footprint_cells=int(cells.size),
+                )
+            )
+
+        if outside is not None:
+            add(
+                "outside_domain",
+                "warning",
+                index,
+                f"Extends past the grid at ({outside[0]:.0f}, {outside[1]:.0f}) m; "
+                "assumes it ties in beyond the model boundary",
+                location=outside,
+            )
+        raw_total = int(raw_mask.sum())
+        channel_in_raw = int((raw_mask & site.channel).sum())
+        if raw_total and channel_in_raw / raw_total > MAX_CHANNEL_FRACTION + 1e-12:
+            add(
+                "crosses_channel",
+                "warning",
+                index,
+                f"Crosses channel: {channel_in_raw} of {raw_total} cells "
+                f"({channel_in_raw / raw_total:.0%}) at {loc_text}",
+                location=mid,
+                value=channel_in_raw / raw_total,
+            )
+        flat_cells = np.flatnonzero(np.isfinite(cell_crest)).astype(np.int64)
+        overlap_cells = [int(c) for c in flat_cells if int(c) in building_map]
+        building_count = len({b for c in overlap_cells for b in building_map[c]})
+        if building_count:
+            noun = "building" if building_count == 1 else "buildings"
+            cell_noun = "cell" if len(overlap_cells) == 1 else "cells"
+            add(
+                "crosses_building",
+                "warning",
+                index,
+                f"Crosses {building_count} {noun} ({len(overlap_cells)} {cell_noun}) "
+                f"at {loc_text} (template line)",
+                location=_cell_centroid(np.array(overlap_cells, dtype=np.int64), grid),
+                value=float(building_count),
+            )
+        if lowest is not None and lowest[0] < MIN_CREST_ABOVE_MEDIAN_M - EPS:
+            relation = (
+                f"only {_fmt_m(lowest[0])} m above ground"
+                if lowest[0] >= 0
+                else f"{_fmt_m(abs(lowest[0]))} m below ground"
+            )
+            add(
+                "crest_too_low",
+                "warning",
+                index,
+                f"Crest of asset {lowest[1]} is {relation} on the template at "
+                f"{loc_text} (min {MIN_CREST_ABOVE_MEDIAN_M:.1f} m)",
+                location=mid,
+                value=lowest[0],
+            )
+
+        crests = cell_crest[flat_cells]
+        dem.ravel()[flat_cells] = np.maximum(dem.ravel()[flat_cells], crests)
+        footprint.ravel()[flat_cells] = True
+        heights = np.maximum(0.0, crests - ground[flat_cells])
+        element_cells.append(flat_cells)
+        element_lines.append(line.line)
+        template_parts[index] = parts
+        stats.append(
+            ElementStats(
+                index=index,
+                kind=line.kind,
+                template_id=line.template_id,
+                length_m=line.length_m,
+                mean_height_m=float(heights.mean()) if flat_cells.size else 0.0,
+                max_height_m=float(heights.max()) if flat_cells.size else 0.0,
+                footprint_cells=int(flat_cells.size),
+                line=[(float(x), float(y)) for x, y in line.line.coords],
+            )
+        )
+
     return CompiledScheme(
         scheme_id=scheme.scheme_id,
         dem=dem,
@@ -525,4 +682,5 @@ def compile_scheme(site: SitePack, scheme: Scheme) -> CompiledScheme:
         element_lines=element_lines,
         stats=stats,
         diagnostics=diagnostics,
+        template_parts=template_parts,
     )
