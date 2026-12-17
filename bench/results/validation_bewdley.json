@@ -1,0 +1,58 @@
+{
+  "site_id": "bewdley",
+  "primary_event": "nov2000",
+  "windows": {
+    "screen": {
+      "events": [
+        {
+          "event_id": "nov2000",
+          "csi": 0.8215126930123005,
+          "hit_rate": 0.9837041679724224,
+          "false_alarm_ratio": 0.16715309100557177,
+          "bias": 1.1811344406142275,
+          "gauge_peak_error_m": 0.44596835327148554,
+          "mass_error_pct": 0.0248890467864628,
+          "plane_csi": 0.8529079616036138,
+          "overlay_png": "evidence/validation_bewdley_nov2000.png"
+        },
+        {
+          "event_id": "oct1998",
+          "csi": 0.6291020096667514,
+          "hit_rate": 0.7823473584308763,
+          "false_alarm_ratio": 0.23743447425223557,
+          "bias": 1.0259411578614364,
+          "gauge_peak_error_m": 0.6106859588623053,
+          "mass_error_pct": 0.009500232982162196,
+          "plane_csi": 0.6067447045707915,
+          "overlay_png": "evidence/validation_bewdley_oct1998.png"
+        }
+      ]
+    },
+    "full": {
+      "events": [
+        {
+          "event_id": "nov2000",
+          "csi": 0.8266596417281349,
+          "hit_rate": 0.9833907865872767,
+          "false_alarm_ratio": 0.16163505209724818,
+          "bias": 1.1729865246004387,
+          "gauge_peak_error_m": 0.4459797973632824,
+          "mass_error_pct": 0.00023957613769783908,
+          "plane_csi": 0.8529079616036138,
+          "overlay_png": "evidence/validation_bewdley_nov2000.png"
+        },
+        {
+          "event_id": "oct1998",
+          "csi": 0.631578947368421,
+          "hit_rate": 0.7820310028472003,
+          "false_alarm_ratio": 0.23348837209302326,
+          "bias": 1.0202467573552674,
+          "gauge_peak_error_m": 0.6108480834960943,
+          "mass_error_pct": 8.726031183395918e-05,
+          "plane_csi": 0.6067447045707915,
+          "overlay_png": "evidence/validation_bewdley_oct1998.png"
+        }
+      ]
+    }
+  }
+}

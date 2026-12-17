@@ -22,6 +22,7 @@ from breakline.engine.batch import simulate_batch
 from breakline.engine.solver import EngineError, engine_version, simulate
 from breakline.schemes.compiler import CompiledScheme, compile_scheme
 from breakline.sites.sitepack import SitePack, load
+from breakline.validation.validate import validate_site
 
 sim_app = typer.Typer(help="Run simulations and engine checks.")
 
@@ -226,11 +227,58 @@ def bench(
 
 def validate(
     site_id: str = typer.Argument(..., help="Site ID."),
-    event: str | None = typer.Option(None, "--event", help="Event ID."),
-    window: str = typer.Option("screen", "--window", help="screen or full."),
+    window: str = typer.Option("full", "--window", help="screen or full."),
 ) -> None:
     """Validate the engine against recorded outlines."""
-    not_implemented()
+    window_name = _window_or_exit(window)
+    site = _load_site_or_exit(site_id)
+    try:
+        report = validate_site(site, window_name)
+    except (EngineError, ValueError, OSError) as exc:
+        typer.echo(f"validation error: {exc}", err=True)
+        raise typer.Exit(code=1)
+
+    for item in report["windows"][window_name]["events"]:
+        gauge_error = item["gauge_peak_error_m"]
+        gauge_text = "n/a" if gauge_error is None else f"{gauge_error:+.3f} m"
+        typer.echo(
+            f"{item['event_id']} ({window_name}): CSI {item['csi']:.4f}, "
+            f"hit rate {item['hit_rate']:.4f}, "
+            f"false alarm ratio {item['false_alarm_ratio']:.4f}, "
+            f"bias {item['bias']:.4f}, gauge peak error {gauge_text}, "
+            f"mass error {item['mass_error_pct']:.4f} %, "
+            f"plane CSI {item['plane_csi']:.4f}"
+        )
+    typer.echo(f"wrote {RESULTS_DIR / f'validation_{site_id}.json'}")
+
+    primary = report["primary_event"]
+    if primary is not None and window_name == "full":
+        primary_result = next(
+            item
+            for item in report["windows"]["full"]["events"]
+            if item["event_id"] == primary
+        )
+        if primary_result["csi"] is None or primary_result["csi"] < 0.60:
+            typer.echo(
+                f"validation failed: {primary} full-window CSI is below 0.60",
+                err=True,
+            )
+            raise typer.Exit(code=1)
+    if primary is not None and {"screen", "full"} <= set(report["windows"]):
+        by_window = {
+            name: next(
+                item
+                for item in report["windows"][name]["events"]
+                if item["event_id"] == primary
+            )
+            for name in ("screen", "full")
+        }
+        if by_window["screen"]["csi"] < by_window["full"]["csi"] - 0.05:
+            typer.echo(
+                "screen CSI is more than 0.05 below full CSI; "
+                "member B must set screen_hours: 9 and rebuild the pack",
+                err=True,
+            )
 
 
 def robust(

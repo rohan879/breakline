@@ -39,7 +39,6 @@ def test_help_lists_all_commands() -> None:
 @pytest.mark.parametrize(
     "args",
     [
-        ["validate", "tiny"],
         ["robust", "var/sessions/example"],
         ["verify", "var/sessions/example"],
         ["baseline", "nothing", "--brief", "brief.json"],
@@ -55,6 +54,40 @@ def test_every_command_is_a_stub(args: list[str]) -> None:
 
     assert result.exit_code == 2, result.output
     assert "not implemented" in result.output
+
+
+def test_validate_defaults_to_full_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    called: list[str] = []
+
+    def fake_validate(site, window):
+        called.append(window)
+        return {
+            "site_id": site.manifest.site_id,
+            "primary_event": "synth",
+            "windows": {
+                window: {
+                    "events": [
+                        {
+                            "event_id": "synth",
+                            "csi": 0.6,
+                            "hit_rate": 0.75,
+                            "false_alarm_ratio": 0.2,
+                            "bias": 0.9,
+                            "gauge_peak_error_m": 0.01,
+                            "mass_error_pct": 0.1,
+                            "plane_csi": 0.5,
+                        }
+                    ]
+                }
+            },
+        }
+
+    monkeypatch.setattr(sim_cli, "validate_site", fake_validate)
+    result = runner.invoke(app, ["validate", "tiny"])
+
+    assert result.exit_code == 0, result.output
+    assert called == ["full"]
+    assert "CSI 0.6000" in result.output
 
 
 def _wet_cells(output: str) -> int:
