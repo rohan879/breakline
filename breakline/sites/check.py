@@ -62,14 +62,20 @@ class CheckResult:
     areas: int
     events: int
     outline_cells: int
+    area_counts: tuple[tuple[str, int, int], ...] = ()
 
     def summary(self) -> str:
-        return (
+        line = (
             f"ok {self.site_id}: cells={self.cells} "
             f"channel={self.channel_pct:.1f}% buildings={self.buildings} "
             f"properties={self.properties} areas={self.areas} "
             f"events={self.events} outline_cells={self.outline_cells}"
         )
+        area_lines = [
+            f"  {area_id}: buildings={building_count} properties={property_count}"
+            for area_id, building_count, property_count in self.area_counts
+        ]
+        return "\n".join([line, *area_lines])
 
 
 def _require(condition: bool, message: str) -> None:
@@ -487,6 +493,10 @@ def _check(pack_dir: Path, pack: SitePack) -> CheckResult:
         areas=len(pack.areas),
         events=len(pack.events),
         outline_cells=sum(int(outline.sum()) for outline in pack.outlines.values()),
+        area_counts=tuple(
+            (area.id, area.building_count, area.property_count)
+            for area in manifest.areas
+        ),
     )
 
 

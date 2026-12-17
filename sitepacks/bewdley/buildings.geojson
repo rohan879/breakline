@@ -15240,7 +15240,7 @@
       "properties": {
         "id": 387,
         "units": 14,
-        "area_id": null,
+        "area_id": "beales_corner",
         "ground_m_aod": 21.489,
         "floor_m_aod": 21.689,
         "footprint_m2": 542.775
@@ -15336,7 +15336,7 @@
       "properties": {
         "id": 389,
         "units": 0,
-        "area_id": null,
+        "area_id": "beales_corner",
         "ground_m_aod": 21.266,
         "floor_m_aod": 21.466,
         "footprint_m2": 24.192
@@ -15412,7 +15412,7 @@
       "properties": {
         "id": 391,
         "units": 5,
-        "area_id": null,
+        "area_id": "beales_corner",
         "ground_m_aod": 22.559,
         "floor_m_aod": 22.759,
         "footprint_m2": 212.749
@@ -15496,7 +15496,7 @@
       "properties": {
         "id": 393,
         "units": 2,
-        "area_id": null,
+        "area_id": "beales_corner",
         "ground_m_aod": 22.5,
         "floor_m_aod": 22.7,
         "footprint_m2": 116.307
@@ -15572,7 +15572,7 @@
       "properties": {
         "id": 395,
         "units": 0,
-        "area_id": null,
+        "area_id": "beales_corner",
         "ground_m_aod": 24.643,
         "floor_m_aod": 24.843,
         "footprint_m2": 31.232
@@ -15610,7 +15610,7 @@
       "properties": {
         "id": 396,
         "units": 1,
-        "area_id": null,
+        "area_id": "beales_corner",
         "ground_m_aod": 24.477,
         "floor_m_aod": 24.677,
         "footprint_m2": 140.952
@@ -17196,7 +17196,7 @@
       "properties": {
         "id": 437,
         "units": 13,
-        "area_id": null,
+        "area_id": "load_street",
         "ground_m_aod": 23.597,
         "floor_m_aod": 23.797,
         "footprint_m2": 1114.468
@@ -17300,7 +17300,7 @@
       "properties": {
         "id": 438,
         "units": 23,
-        "area_id": null,
+        "area_id": "severnside_south",
         "ground_m_aod": 22.053,
         "floor_m_aod": 22.253,
         "footprint_m2": 571.572
@@ -17392,7 +17392,7 @@
       "properties": {
         "id": 440,
         "units": 27,
-        "area_id": null,
+        "area_id": "load_street",
         "ground_m_aod": 22.215,
         "floor_m_aod": 22.415,
         "footprint_m2": 563.299
@@ -17564,7 +17564,7 @@
       "properties": {
         "id": 444,
         "units": 23,
-        "area_id": null,
+        "area_id": "severnside_north",
         "ground_m_aod": 21.486,
         "floor_m_aod": 21.686,
         "footprint_m2": 1448.552
@@ -17622,7 +17622,7 @@
       "properties": {
         "id": 445,
         "units": 0,
-        "area_id": null,
+        "area_id": "severnside_north",
         "ground_m_aod": 22.063,
         "floor_m_aod": 22.263,
         "footprint_m2": 44.881
@@ -17706,7 +17706,7 @@
       "properties": {
         "id": 447,
         "units": 0,
-        "area_id": null,
+        "area_id": "severnside_north",
         "ground_m_aod": 21.952,
         "floor_m_aod": 22.152,
         "footprint_m2": 27.483
@@ -17886,7 +17886,7 @@
       "properties": {
         "id": 451,
         "units": 10,
-        "area_id": null,
+        "area_id": "severnside_north",
         "ground_m_aod": 21.913,
         "floor_m_aod": 22.113,
         "footprint_m2": 675.255
@@ -17932,7 +17932,7 @@
       "properties": {
         "id": 452,
         "units": 2,
-        "area_id": null,
+        "area_id": "severnside_north",
         "ground_m_aod": 21.739,
         "floor_m_aod": 21.939,
         "footprint_m2": 369.367
@@ -18046,7 +18046,7 @@
       "properties": {
         "id": 455,
         "units": 2,
-        "area_id": null,
+        "area_id": "severnside_north",
         "ground_m_aod": 21.559,
         "floor_m_aod": 21.759,
         "footprint_m2": 131.333
@@ -18084,7 +18084,7 @@
       "properties": {
         "id": 456,
         "units": 10,
-        "area_id": null,
+        "area_id": "severnside_north",
         "ground_m_aod": 21.145,
         "floor_m_aod": 21.345,
         "footprint_m2": 365.882
@@ -18134,7 +18134,7 @@
       "properties": {
         "id": 457,
         "units": 4,
-        "area_id": null,
+        "area_id": "severnside_north",
         "ground_m_aod": 21.005,
         "floor_m_aod": 21.205,
         "footprint_m2": 217.621
@@ -18172,7 +18172,7 @@
       "properties": {
         "id": 458,
         "units": 2,
-        "area_id": null,
+        "area_id": "severnside_north",
         "ground_m_aod": 20.874,
         "floor_m_aod": 21.074,
         "footprint_m2": 51.967
@@ -18294,7 +18294,7 @@
       "properties": {
         "id": 461,
         "units": 5,
-        "area_id": null,
+        "area_id": "severnside_north",
         "ground_m_aod": 20.943,
         "floor_m_aod": 21.143,
         "footprint_m2": 165.158
@@ -19898,7 +19898,7 @@
       "properties": {
         "id": 503,
         "units": 6,
-        "area_id": null,
+        "area_id": "beales_corner",
         "ground_m_aod": 21.158,
         "floor_m_aod": 21.358,
         "footprint_m2": 296.112
@@ -19966,7 +19966,7 @@
       "properties": {
         "id": 504,
         "units": 6,
-        "area_id": null,
+        "area_id": "beales_corner",
         "ground_m_aod": 21.955,
         "floor_m_aod": 22.155,
         "footprint_m2": 290.82
@@ -20012,7 +20012,7 @@
       "properties": {
         "id": 505,
         "units": 0,
-        "area_id": null,
+        "area_id": "beales_corner",
         "ground_m_aod": 21.819,
         "floor_m_aod": 22.019,
         "footprint_m2": 71.342

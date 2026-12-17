@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from shapely.geometry import LineString, box
+from shapely.geometry import LineString, box, shape
 from shapely.ops import substring
 from typer.testing import CliRunner
 
@@ -36,6 +36,14 @@ PACK = SITEPACKS_ROOT / "bewdley"
 REFERENCE = ROOT / "tests" / "reference"
 RAW = ROOT / "data" / "raw" / "bewdley"
 BEWDLEY_CFG = ROOT / "breakline" / "sites" / "config" / "bewdley.yaml"
+AREAS_PATH = ROOT / "breakline" / "sites" / "config" / "bewdley_areas.geojson"
+AREA_IDS = ["severnside_north", "severnside_south", "beales_corner", "load_street"]
+AREA_BANKS = {
+    "severnside_north": "right",
+    "severnside_south": "right",
+    "beales_corner": "left",
+    "load_street": "right",
+}
 
 
 def _read_json(path: Path):
@@ -598,6 +606,97 @@ def test_build_areas_missing_file_is_empty(tmp_path: Path) -> None:
     geojson, infos = build_areas(tmp_path / "absent.geojson", buildings=[], banks={})
     assert infos == []
     assert geojson["features"] == []
+
+
+# ---------- Bewdley areas (P1-B2, SITES §5) ----------
+
+
+def _area_polygons() -> dict[str, object]:
+    doc = _read_json(AREAS_PATH)
+    return {f["properties"]["id"]: shape(f["geometry"]) for f in doc["features"]}
+
+
+def test_bewdley_areas_file_ids_and_epsg27700() -> None:
+    features = _read_json(AREAS_PATH)["features"]
+    assert [f["properties"]["id"] for f in features] == AREA_IDS
+    assert all(f["properties"]["name"] for f in features)
+    polygons = _area_polygons()
+    for area_id, polygon in polygons.items():
+        assert polygon.geom_type == "Polygon"
+        assert polygon.is_valid, area_id
+        minx, miny, maxx, maxy = polygon.bounds
+        # EPSG:27700 eastings/northings, on the Bewdley grid bbox (small margin).
+        assert 377550 - 50 <= minx and maxx <= 378958 + 50, area_id
+        assert 275370 - 50 <= miny and maxy <= 276650 + 50, area_id
+    for index, first in enumerate(AREA_IDS):
+        for second in AREA_IDS[index + 1 :]:
+            overlap = polygons[first].intersection(polygons[second]).area
+            assert overlap == pytest.approx(0.0, abs=1e-6), (first, second)
+
+
+def test_bewdley_areas_in_committed_pack() -> None:
+    pack = load_path(PACK)
+    areas = {a.id: a for a in pack.manifest.areas}
+    assert list(areas) == AREA_IDS
+    for area_id, info in areas.items():
+        assert info.bank == AREA_BANKS[area_id]
+        assert info.building_count > 0
+        assert info.property_count > 0
+        assert 0.0 <= info.chainage_m[0] < info.chainage_m[1]
+
+    # The committed manifest areas are what build_areas derives from the config.
+    _, infos = build_areas(
+        AREAS_PATH,
+        buildings=pack.buildings,
+        banks=pack.banks,
+    )
+    assert infos == pack.manifest.areas
+
+    for rel in ("areas.geojson", "web/areas.geojson"):
+        doc = _read_json(PACK / rel)
+        assert [f["properties"]["id"] for f in doc["features"]] == AREA_IDS
+
+    buildings = _read_json(PACK / "buildings.geojson")["features"]
+    by_area: dict[str, list[dict]] = {area_id: [] for area_id in AREA_IDS}
+    for feat in buildings:
+        area_id = feat["properties"]["area_id"]
+        if area_id is not None:
+            by_area[area_id].append(feat["properties"])
+    for area_id, info in areas.items():
+        assert len(by_area[area_id]) == info.building_count
+        assert sum(int(p["units"]) for p in by_area[area_id]) == info.property_count
+
+
+def test_bewdley_areas_each_have_properties_flooded_in_nov2000_outline() -> None:
+    pack = load_path(PACK)
+    outline = pack.outlines["nov2000"].ravel()
+    cells = pack.building_cells
+    for area in pack.manifest.areas:
+        flooded_units = 0
+        for index, building in enumerate(pack.buildings):
+            if building.get("area_id") != area.id:
+                continue
+            start = int(cells.bld_ptr[index])
+            end = int(cells.bld_ptr[index + 1])
+            if bool(outline[cells.bld_cells[start:end]].any()):
+                flooded_units += int(building["units"])
+        assert flooded_units > 0, area.id
+
+
+def test_cli_check_lists_areas_with_property_counts() -> None:
+    result = runner.invoke(app, ["site", "check", "bewdley"])
+
+    assert result.exit_code == 0, result.output
+    assert "areas=4" in result.output
+    for area_id in AREA_IDS:
+        line = next(
+            (ln for ln in result.output.splitlines() if ln.strip().startswith(area_id)),
+            None,
+        )
+        assert line is not None, result.output
+        assert "properties=" in line, line
+        count = int(line.split("properties=")[1].split()[0])
+        assert count > 0, line
 
 
 # ---------- full build from cached raw data ----------
