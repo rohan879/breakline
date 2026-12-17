@@ -104,6 +104,7 @@ export type Kind1 = "inflow" | "stage" | "free";
 export type FreeSlope = number | null;
 export type Index = number;
 export type Kind2 = "wall" | "embankment" | "demountable";
+export type TemplateId = string | null;
 export type LengthM1 = number;
 export type MeanHeightM = number;
 export type MaxHeightM = number;
@@ -185,6 +186,19 @@ export type SchemeId = string;
 export type Label2 = string;
 export type BankElements = BankElement[];
 export type PolylineElements = PolylineElement[];
+/**
+ * @maxItems 6
+ */
+export type TemplateElements =
+  | []
+  | [TemplateElement]
+  | [TemplateElement, TemplateElement]
+  | [TemplateElement, TemplateElement, TemplateElement]
+  | [TemplateElement, TemplateElement, TemplateElement, TemplateElement]
+  | [TemplateElement, TemplateElement, TemplateElement, TemplateElement, TemplateElement]
+  | [TemplateElement, TemplateElement, TemplateElement, TemplateElement, TemplateElement, TemplateElement];
+export type TemplateId1 = string;
+export type CrestRaiseM = number;
 export type Rationale = string;
 export type Kind4 = "ai" | "random" | "nsga" | "reference" | "user" | "baseline";
 export type Strategist2 = string | null;
@@ -504,6 +518,7 @@ export interface EdgeBoundary {
 export interface ElementStats {
   index: Index;
   kind: Kind2;
+  template_id?: TemplateId;
   length_m: LengthM1;
   mean_height_m: MeanHeightM;
   max_height_m: MaxHeightM;
@@ -656,8 +671,17 @@ export interface Scheme {
   label: Label2;
   bank_elements?: BankElements;
   polyline_elements?: PolylineElements;
+  template_elements?: TemplateElements;
   rationale?: Rationale;
   origin: SchemeOrigin;
+}
+/**
+ * This interface was referenced by `ContractsSchema`'s JSON-Schema
+ * via the `definition` "TemplateElement".
+ */
+export interface TemplateElement {
+  template_id: TemplateId1;
+  crest_raise_m: CrestRaiseM;
 }
 /**
  * This interface was referenced by `ContractsSchema`'s JSON-Schema

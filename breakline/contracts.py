@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Coord = tuple[float, float]
 Bank = Literal["left", "right"]
@@ -144,6 +144,20 @@ class PolylineElement(Model):
     ref: str | None = None
 
 
+class TemplateElement(Model):
+    # Exact site-pack line_id. Only the compiler resolves constituent geometry.
+    template_id: str = Field(pattern=r"^\S(.*\S)?$")
+    crest_raise_m: float = Field(strict=True, ge=0.0, le=0.5, multiple_of=0.1, allow_inf_nan=False)
+
+    @field_validator("crest_raise_m")
+    @classmethod
+    def allowed_raise(cls, value: float) -> float:
+        # Pydantic's multiple_of check alone accepts near-multiples.
+        if value not in (0.0, 0.1, 0.2, 0.3, 0.4, 0.5):
+            raise ValueError("crest_raise_m must be in 0.1 m increments")
+        return value
+
+
 class SchemeOrigin(Model):
     kind: Literal["ai", "random", "nsga", "reference", "user", "baseline"]
     strategist: str | None = None
@@ -157,13 +171,22 @@ class Scheme(Model):
     label: str
     bank_elements: list[BankElement] = []
     polyline_elements: list[PolylineElement] = []
+    template_elements: list[TemplateElement] = Field(default_factory=list, max_length=6)
     rationale: str = ""
     origin: SchemeOrigin
+
+    @field_validator("template_elements")
+    @classmethod
+    def unique_templates(cls, elements: list[TemplateElement]) -> list[TemplateElement]:
+        if len({e.template_id for e in elements}) != len(elements):
+            raise ValueError("template_id must be unique within a scheme")
+        return elements
 
 
 class ElementStats(Model):
     index: int
-    kind: ElementKind
+    kind: ElementKind             # representative kind for a template, never a costing input for it
+    template_id: str | None = None
     length_m: float
     mean_height_m: float
     max_height_m: float
