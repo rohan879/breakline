@@ -237,12 +237,23 @@ def parse(
     return schemes, errors
 
 
+def canonical_bank_order(scheme: Scheme) -> list[int]:
+    """Indices in the order used by canonical deduplication and evaluation."""
+    return sorted(
+        range(len(scheme.bank_elements)),
+        key=lambda index: json.dumps(
+            scheme.bank_elements[index].model_dump(),
+            sort_keys=True,
+            separators=(",", ":"),
+        ),
+    )
+
+
 def canonical_key(scheme: Scheme) -> str:
     """Canonical JSON of the scheme's sorted bank elements (AI §4)."""
-    elements = [element.model_dump() for element in scheme.bank_elements]
-    elements.sort(
-        key=lambda element: json.dumps(element, sort_keys=True, separators=(",", ":"))
-    )
+    elements = [
+        scheme.bank_elements[i].model_dump() for i in canonical_bank_order(scheme)
+    ]
     return json.dumps(elements, sort_keys=True, separators=(",", ":"))
 
 

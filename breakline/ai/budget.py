@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import fcntl
 import json
-import math
 import os
 import tempfile
 import threading
@@ -31,8 +30,14 @@ def utc_today() -> str:
 
 
 def estimate_prompt_tokens(system: str, user: str) -> int:
-    """Rough token estimate from prompt text (about four characters per token)."""
-    return max(1, math.ceil((len(system) + len(user)) / 4))
+    """Reserve conservatively for prompt text without a provider tokenizer.
+
+    Bewdley's punctuation-heavy tables and schema used 3,798 input tokens
+    where chars/4 predicted ~1,821. Budget one token per UTF-8 byte instead;
+    actual provider usage still replaces the reservation after each attempt.
+    This is an estimate for prompt text, not a count of provider-side framing.
+    """
+    return max(1, len(system.encode("utf-8")) + len(user.encode("utf-8")))
 
 
 def _clean(value: float) -> float:

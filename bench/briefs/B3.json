@@ -1,0 +1,12 @@
+{
+  "site_id": "bewdley",
+  "event_id": "feb2020",
+  "climate_uplift_pct": 0,
+  "budget_gbp": 8000000,
+  "priority_areas": [
+    "beales_corner",
+    "load_street"
+  ],
+  "max_new_flooded_properties": 2,
+  "max_downstream_rise_m": 0.05
+}

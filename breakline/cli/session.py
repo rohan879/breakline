@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import typer
 
+from breakline.ai.clients import ConfigError, require_provider_key
 from breakline.cli._common import not_implemented
+from breakline.config import get_settings
+from breakline.contracts import ArmConfig, Brief, SessionInfo, SessionRequest
+from breakline.session.arms import resolve_arm
+from breakline.session.loop import run_session
 
 session_app = typer.Typer(help="AI session commands.")
 
@@ -20,7 +26,27 @@ def run(
     title: str = typer.Option("", "--title", help="Session title."),
 ) -> None:
     """Run a headless AI session."""
-    not_implemented()
+    settings = get_settings()
+    store = settings.data_dir / "sessions"
+    try:
+        req = SessionRequest(
+            brief=Brief.model_validate_json(brief.read_bytes()),
+            arm=ArmConfig(arm_id=arm, seed=seed, rounds=rounds),
+            title=title,
+        )
+        provider = resolve_arm(req.arm, settings).provider
+        if provider not in ("fireworks", "anthropic"):
+            raise ValueError("session run requires an AI arm")
+        require_provider_key(provider, settings)
+        session_id = asyncio.run(run_session(req, store))
+    except (ConfigError, OSError, ValueError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    path = store / session_id
+    info = SessionInfo.model_validate_json((path / "session.json").read_bytes())
+    typer.echo(f"{info.status}: {path}")
+    if info.status == "failed":
+        raise typer.Exit(code=1)
 
 
 def serve(port: int = typer.Option(8000, "--port", help="Port to listen on.")) -> None:

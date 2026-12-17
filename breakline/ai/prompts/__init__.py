@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -44,6 +45,7 @@ class Prompt:
     system: str
     prefix: str
     user: str
+    history_ids: tuple[str, ...] = ()
 
 
 def brief_line(brief: Brief, site: SitePack) -> str:
@@ -112,4 +114,12 @@ def build_prompt(
     if history_text:
         parts.append(history_text)
     parts.append(f"{JSON_ONLY}\n{task_line(n)}")
-    return Prompt(system=system, prefix=prefix, user="\n\n".join(parts))
+    # Only link IDs actually shown, not history entries trimmed by the cap.
+    history_ids = tuple(
+        json.loads(line)["id"]
+        for line in history_text.split("\n")
+        if line.startswith("{")
+    )
+    return Prompt(
+        system=system, prefix=prefix, user="\n\n".join(parts), history_ids=history_ids
+    )

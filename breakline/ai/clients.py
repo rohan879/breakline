@@ -77,8 +77,14 @@ def _make_anthropic_client(api_key: str) -> anthropic.AsyncAnthropic:
     return anthropic.AsyncAnthropic(api_key=api_key, max_retries=0, timeout=120)
 
 
-def _require_key(env_name: str, value: str | None) -> str:
-    if not value:
+def require_provider_key(provider: Provider, settings: Settings) -> str:
+    """Validate local configuration without contacting the provider."""
+    env_name, value = {
+        "fireworks": ("FIREWORKS_API_KEY", settings.fireworks_api_key),
+        "anthropic": ("ANTHROPIC_API_KEY", settings.anthropic_api_key),
+        "nexus": ("NEXUS_API_KEY", settings.nexus_api_key),
+    }[provider]
+    if not value or not value.strip():
         raise ConfigError(
             f"{env_name} is not set; add it to the environment or local .env"
         )
@@ -283,7 +289,7 @@ async def _complete_fireworks(
     extra_headers: dict | None,
     normalise: Callable[[str], str] | None = None,
 ) -> LlmResult:
-    api_key = _require_key("FIREWORKS_API_KEY", settings.fireworks_api_key)
+    api_key = require_provider_key("fireworks", settings)
     # Fallbacks belong to the configured proposer model only: explicit models
     # (for example the standard speed-control arm) must never silently change.
     candidates = [model]
@@ -438,7 +444,7 @@ async def _complete_nexus(
     extra_headers: dict | None,
     normalise: Callable[[str], str] | None = None,
 ) -> LlmResult:
-    api_key = _require_key("NEXUS_API_KEY", settings.nexus_api_key)
+    api_key = require_provider_key("nexus", settings)
     reservation = guard.reserve(
         "nexus",
         model,
@@ -501,7 +507,7 @@ async def _complete_anthropic(
     extra_headers: dict | None,
     normalise: Callable[[str], str] | None = None,
 ) -> LlmResult:
-    api_key = _require_key("ANTHROPIC_API_KEY", settings.anthropic_api_key)
+    api_key = require_provider_key("anthropic", settings)
     # Thinking tokens count toward max_tokens: 700*n + 200 + 4000 for n schemes.
     # Callers pass 700*n + 200 as max_tokens, so add the 4000 headroom here.
     anthropic_max_tokens = max_tokens + ANTHROPIC_THINKING_HEADROOM

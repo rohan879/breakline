@@ -223,6 +223,20 @@ def test_site_context_bank_table_values_and_blanks(tiny):
     brief = Brief(site_id="bewdley", event_id="oct1998", budget_gbp=15_000_000)
     text = site_context(bewdley, bewdley.events["oct1998"], zero_base, brief)
     assert "0 | 19.7 | 21.9 |  |  |  |" in text
+    prefixes = [
+        build_prompt(
+            site=bewdley,
+            event=bewdley.events["oct1998"],
+            base=zero_base,
+            brief=brief,
+            round_number=1,
+            strategist=index,
+            n=4,
+        ).prefix
+        for index in range(4)
+    ]
+    assert "Sampled building-free main-line chainage pairs" in prefixes[0]
+    assert all(prefix == prefixes[0] for prefix in prefixes)
 
 
 def test_history_selection_and_diagnostics():

@@ -11,6 +11,9 @@ from typer.testing import CliRunner
 
 from breakline.cli import app
 from breakline.cli import sim as sim_cli
+from breakline.cli import session as session_cli
+from breakline.config import Settings
+from breakline.contracts import ArmConfig, Brief, SessionInfo
 
 runner = CliRunner()
 
@@ -41,7 +44,6 @@ def test_help_lists_all_commands() -> None:
     [
         ["robust", "var/sessions/example"],
         ["baseline", "nothing", "--brief", "brief.json"],
-        ["session", "run", "--brief", "brief.json", "--arm", "ultrafast"],
         ["serve"],
         ["export", "session-1"],
         ["bench", "run", "config.yaml"],
@@ -53,6 +55,107 @@ def test_every_command_is_a_stub(args: list[str]) -> None:
 
     assert result.exit_code == 2, result.output
     assert "not implemented" in result.output
+
+
+@pytest.mark.parametrize(
+    "arm,missing",
+    [
+        ("ultrafast", "FIREWORKS_API_KEY"),
+        ("standard", "FIREWORKS_API_KEY"),
+        ("oneshot", "FIREWORKS_API_KEY"),
+        ("frontier", "ANTHROPIC_API_KEY"),
+    ],
+)
+def test_session_run_fails_before_execution_without_provider_key(
+    tmp_path, monkeypatch, arm, missing
+):
+    secret = "configured-key-for-other-provider"
+    settings = Settings(
+        _env_file=None,
+        data_dir=tmp_path,
+        fireworks_api_key=None if missing == "FIREWORKS_API_KEY" else secret,
+        anthropic_api_key=None if missing == "ANTHROPIC_API_KEY" else secret,
+    )
+    monkeypatch.setattr(session_cli, "get_settings", lambda: settings)
+
+    async def unexpected(*args):
+        pytest.fail("session execution started without the required credential")
+
+    monkeypatch.setattr(session_cli, "run_session", unexpected)
+    result = runner.invoke(
+        app,
+        [
+            "session",
+            "run",
+            "--brief",
+            "bench/briefs/dev_tiny.json",
+            "--arm",
+            arm,
+            "--rounds",
+            "2",
+        ],
+    )
+    assert result.exit_code == 2, result.exception
+    assert missing in result.stderr and secret not in result.output
+    assert not (tmp_path / "sessions").exists()
+    assert not (tmp_path / "spend.json").exists()
+
+
+@pytest.mark.parametrize("status,code", [("completed", 0), ("failed", 1)])
+def test_session_run_passes_brief_options_and_reports_status(
+    tmp_path, monkeypatch, status, code
+):
+    async def run_session(request, store):
+        assert request.arm == ArmConfig(arm_id="ultrafast", rounds=2, seed=6)
+        assert request.brief == Brief(
+            site_id="tiny",
+            event_id="synth",
+            budget_gbp=2_000_000,
+            priority_areas=["east"],
+        )
+        assert request.title == "Tiny check"
+        assert store == tmp_path / "sessions"
+        session = store / "test-session"
+        session.mkdir(parents=True)
+        info = SessionInfo(
+            session_id="test-session",
+            created_utc="2026-12-17T00:00:00Z",
+            site_id="tiny",
+            brief=request.brief,
+            arm=request.arm,
+            status=status,
+            title=request.title,
+        )
+        (session / "session.json").write_text(info.model_dump_json())
+        return info.session_id
+
+    monkeypatch.setattr(
+        session_cli,
+        "get_settings",
+        lambda: Settings(
+            _env_file=None, data_dir=tmp_path, fireworks_api_key="fake-key"
+        ),
+    )
+    monkeypatch.setattr(session_cli, "run_session", run_session)
+    result = runner.invoke(
+        app,
+        [
+            "session",
+            "run",
+            "--brief",
+            "bench/briefs/dev_tiny.json",
+            "--arm",
+            "ultrafast",
+            "--rounds",
+            "2",
+            "--seed",
+            "6",
+            "--title",
+            "Tiny check",
+        ],
+    )
+    assert result.exit_code == code, result.exception
+    assert "test-session" in result.output
 
 
 def test_validate_defaults_to_full_window(monkeypatch: pytest.MonkeyPatch) -> None:

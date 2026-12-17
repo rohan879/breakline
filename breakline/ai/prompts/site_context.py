@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
+from functools import lru_cache
 
 import numpy as np
 
 from breakline.contracts import Bank, Brief, Event
 from breakline.impacts.metrics import BaselineState
-from breakline.schemes.geometry import dem_value
+from breakline.schemes.compiler import (
+    MAX_CHANNEL_FRACTION,
+    MIN_LENGTH_CELLS,
+    _rasterise_element,
+)
+from breakline.schemes.geometry import bank_segment, dem_value, offset_landward
 from breakline.sites.sitepack import SitePack
 
 BANK_TABLE_STEP_M = 50.0
@@ -63,6 +70,81 @@ def _bank_table(site: SitePack, base: BaselineState) -> str:
             peak = _one_decimal(dem_value(wse, grid, point.x, point.y))
             lines.append(" | ".join([f"{chainage:.0f}", *ground, peak]))
             chainage += BANK_TABLE_STEP_M
+    return "\n".join(lines)
+
+
+def _clear_ranges(
+    site: SitePack, bank: Bank, setback: int, kind: str, occupied: np.ndarray
+) -> list[tuple[int, int]]:
+    """Sample whole main lines, retaining only checked endpoint pairs."""
+    grid = site.manifest.grid
+    bank_limit = next(b.length_m for b in site.manifest.banks if b.bank == bank)
+    end = math.floor(min(site.banks[bank].length, bank_limit))
+    step = math.ceil(grid.dx)
+    minimum = math.ceil(MIN_LENGTH_CELLS * grid.dx)
+
+    def clear(lo: int, hi: int) -> bool:
+        segment = bank_segment(site, bank, lo, hi)
+        try:
+            line = offset_landward(segment, bank, setback)
+        except ValueError:
+            return False
+        footprint = _rasterise_element(line, kind, grid)
+        total = np.count_nonzero(footprint)
+        if (
+            not total
+            or np.count_nonzero(footprint & site.channel) / total
+            > MAX_CHANNEL_FRACTION + 1e-12
+        ):
+            return False
+        return not (footprint & occupied & ~site.channel).any()
+
+    ranges = []
+    lo = 0
+    while lo + minimum <= end:
+        hi = lo + minimum
+        if not clear(lo, hi):
+            lo += step
+            continue
+        # Grow quickly on long clear reaches, then refine the last extension.
+        # Offsetting a curve can change its ends, so check the whole candidate
+        # each time. Only the exact pair we advertise has been checked.
+        stride = step
+        while hi < end:
+            candidate = min(hi + stride, end)
+            if not clear(lo, candidate):
+                break
+            hi = candidate
+            stride *= 2
+        while hi < end and stride > step:
+            stride //= 2
+            candidate = min(hi + stride, end)
+            if clear(lo, candidate):
+                hi = candidate
+        ranges.append((lo, hi))
+        lo = hi
+    return ranges
+
+
+@lru_cache(maxsize=2)
+def _building_ranges(site: SitePack) -> str:
+    """Reuse the static, geometry-only table across strategists and rounds."""
+    occupied = np.zeros_like(site.channel, dtype=bool)
+    occupied.flat[site.building_cells.bld_cells] = True
+    lines = [
+        "Sampled building-free main-line chainage pairs (m). Bank setback | wall/demountable | embankment. "
+        "Prefer exact listed pairs near flooded areas; do not mix endpoints or bridge gaps. "
+        "Recheck changed endpoints and crest-dependent tie-ins. The compiler has the final say."
+    ]
+    for bank in ("left", "right"):
+        if bank not in site.banks:
+            continue
+        for setback in site.manifest.setbacks_m:
+            row = [f"{bank} {setback}"]
+            for kind in ("wall", "embankment"):
+                spans = _clear_ranges(site, bank, setback, kind, occupied)
+                row.append(",".join(f"{lo}-{hi}" for lo, hi in spans) or "none")
+            lines.append(" | ".join(row))
     return "\n".join(lines)
 
 
@@ -125,6 +207,7 @@ def site_context(
         header,
         _bank_table(site, base),
         _areas(site, base),
+        _building_ranges(site),
         _ea_defences(site),
         "\n".join(COST_LINES),
         f"Budget: £{brief.budget_gbp:,.0f}",

@@ -27,8 +27,28 @@ def make_guard(tmp_path: Path, **kwargs) -> BudgetGuard:
 
 
 def test_estimate_prompt_tokens_from_text_length() -> None:
-    assert budget.estimate_prompt_tokens("a" * 400, "b" * 3600) == 1000
+    assert budget.estimate_prompt_tokens("a" * 400, "b" * 3600) >= 4000
     assert budget.estimate_prompt_tokens("", "") == 1
+
+
+@pytest.mark.parametrize("cap", ["session", "daily"])
+def test_bewdley_prompt_underestimate_cannot_fit_under_cap(tmp_path, cap):
+    # P1-D3: ~7,284 prompt chars and 3,798 billed Fireworks input tokens.
+    # With the 3,000 output allowance, the old chars/4 estimate was $0.005183,
+    # but measured input + maximum output would cost $0.00592425.
+    limits = {"max_session_usd" if cap == "session" else "daily_usd": 0.0055}
+    guard = make_guard(tmp_path, **limits)
+    with pytest.raises(BudgetExceeded, match=cap):
+        guard.reserve(
+            "fireworks",
+            ULTRAFAST_1214,
+            session_id="s1",
+            system="x" * 1800,
+            user="1.2|" * 1371,
+            max_tokens=3000,
+        )
+    assert guard.session_reserved("s1") == 0
+    assert not guard.spend_path.exists()
 
 
 def test_session_cap_refuses_before_the_call(tmp_path: Path) -> None:
