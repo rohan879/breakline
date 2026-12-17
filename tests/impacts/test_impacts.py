@@ -253,7 +253,9 @@ def test_feasibility_rules() -> None:
     m, diags = evaluate(site, brief_allow, compiled, out2, base)
     assert m.properties_newly_flooded == 2
     assert m.feasible
-    assert diags == []
+    # Diagnostics are now produced (P2-B1); these are only warnings.
+    assert {d.code for d in diags} == {"no_benefit", "transfers_flooding"}
+    assert all(d.severity == "warning" for d in diags)
 
     brief_strict = _brief(budget_gbp=15_000_000.0, max_new_flooded_properties=1)
     m_strict, _ = evaluate(site, brief_strict, compiled, out2, base)
@@ -311,7 +313,8 @@ def test_baseline_against_itself_gives_zeros() -> None:
     assert metrics.benefit_cost_ratio is None
     assert metrics.score == 0.0
     assert metrics.csi is None
-    assert diags == []
+    assert [d.code for d in diags] == ["no_benefit"]
+    assert diags[0].severity == "warning"
 
 
 # ---------- flooded properties (§2, §3) ----------

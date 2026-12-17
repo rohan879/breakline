@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from breakline.contracts import Brief, Diagnostic, RunMetrics
+from breakline.impacts.diagnostics import diagnostics
 from breakline.impacts.economics import cost_scheme, damage_gbp
 from breakline.impacts.score import feasibility, score_value
 from breakline.schemes.compiler import CompiledScheme
@@ -105,10 +106,7 @@ def evaluate(
     out: RunOutput,
     base: BaselineState,
 ) -> tuple[RunMetrics, list[Diagnostic]]:
-    """Evaluate one simulated, compiler-feasible run against the baseline (IMPACTS §3, §5).
-
-    Diagnostics are added in P2; until then the list is empty.
-    """
+    """Evaluate one simulated, compiler-feasible run against the baseline (IMPACTS §3, §5)."""
     h = np.asarray(out.max_depth, dtype=np.float32)
     state = building_state(site, h)
     units = np.array([b["units"] for b in site.buildings], dtype=np.int64)
@@ -202,4 +200,4 @@ def evaluate(
         mass_error_pct=float(out.mass_error_pct),
         csi=None,
     )
-    return metrics, []
+    return metrics, diagnostics(site, brief, compiled, h, base, state, metrics)
