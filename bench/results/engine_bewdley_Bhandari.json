@@ -1,0 +1,21 @@
+{
+  "site_id": "bewdley",
+  "host": "Bhandari",
+  "window": "screen",
+  "n": 16,
+  "reps": 5,
+  "cpu_model": "Intel(R) Core(TM) Ultra 9 285H",
+  "cores": 16,
+  "os": "Linux-6.6.87.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "engine_version": "breakline-engine 0.0.1",
+  "sim_workers": 16,
+  "batch_s": [
+    7.4980461020000035,
+    7.052051145999997,
+    6.685417438000002,
+    6.488481184000008,
+    6.299430605999987
+  ],
+  "median_s": 6.685417438000002,
+  "p95_s": 7.408847110800002
+}

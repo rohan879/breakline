@@ -1,0 +1,21 @@
+{
+  "site_id": "bewdley",
+  "host": "192.168.1.9",
+  "window": "screen",
+  "n": 16,
+  "reps": 5,
+  "cpu_model": "Apple M1 Pro",
+  "cores": 8,
+  "os": "macOS-27.2.1-arm64-arm-64bit",
+  "engine_version": "breakline-engine 0.0.1",
+  "sim_workers": 8,
+  "batch_s": [
+    10.650037834000614,
+    10.199101583000811,
+    10.432590625001467,
+    11.111475916999552,
+    10.429359499999919
+  ],
+  "median_s": 10.432590625001467,
+  "p95_s": 11.019188300399765
+}

@@ -1,0 +1,21 @@
+{
+  "site_id": "bewdley",
+  "host": "Dhruvs-MacBook-Air.local",
+  "window": "screen",
+  "n": 16,
+  "reps": 5,
+  "cpu_model": "Apple M1",
+  "cores": 8,
+  "os": "macOS-26.0-arm64-i386-64bit",
+  "engine_version": "breakline-engine 0.0.1",
+  "sim_workers": 8,
+  "batch_s": [
+    13.54698899999994,
+    14.686654959000066,
+    15.61064687499993,
+    16.391458917000023,
+    17.255108415999985
+  ],
+  "median_s": 15.61064687499993,
+  "p95_s": 17.08237851619999
+}
