@@ -22,6 +22,7 @@ from breakline.engine.batch import simulate_batch
 from breakline.engine.solver import EngineError, engine_version, simulate
 from breakline.schemes.compiler import CompiledScheme, compile_scheme
 from breakline.sites.sitepack import SitePack, load
+from breakline.validation.robust import robust_session
 from breakline.validation.validate import validate_site
 from breakline.validation.verify import SessionFormatError, verify_session
 
@@ -285,9 +286,32 @@ def validate(
 def robust(
     session_dir: Path = typer.Argument(..., help="Session directory."),
     top: int = typer.Option(4, "--top", help="Number of top runs."),
+    out: Path | None = typer.Option(None, "--out", help="Output JSON file."),
 ) -> None:
     """Rank stability under parameter perturbation."""
-    not_implemented()
+    try:
+        report = robust_session(session_dir, top=top)
+    except (SessionFormatError, FileNotFoundError, EngineError, ValueError) as exc:
+        typer.echo(f"robust error: {exc}", err=True)
+        raise typer.Exit(code=2)
+    for item in report["schemes"]:
+        typer.echo(
+            f"{item['run_id']}: protected {item['protected_min']}–"
+            f"{item['protected_max']} (median {item['protected_median']})"
+        )
+    typer.echo(
+        f"{report['session_id']}: top scheme stays first in "
+        f"{report['top_stays_first_share']:.1%} of {len(report['perturbations'])} "
+        f"perturbations, median Kendall tau {report['kendall_tau_median']:.3f}"
+    )
+    path = (
+        out if out is not None else RESULTS_DIR / f"robust_{report['session_id']}.json"
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
+    typer.echo(f"wrote {path}")
 
 
 def verify(
