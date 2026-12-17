@@ -23,6 +23,7 @@ from breakline.engine.solver import EngineError, engine_version, simulate
 from breakline.schemes.compiler import CompiledScheme, compile_scheme
 from breakline.sites.sitepack import SitePack, load
 from breakline.validation.validate import validate_site
+from breakline.validation.verify import SessionFormatError, verify_session
 
 sim_app = typer.Typer(help="Run simulations and engine checks.")
 
@@ -294,4 +295,33 @@ def verify(
     out: Path | None = typer.Option(None, "--out", help="Output JSON file."),
 ) -> None:
     """Re-simulate every run in a session or replay."""
-    not_implemented()
+    try:
+        report = verify_session(session_dir)
+    except (SessionFormatError, FileNotFoundError, EngineError, ValueError) as exc:
+        typer.echo(f"verify error: {exc}", err=True)
+        raise typer.Exit(code=2)
+
+    rows = [("run_id", "status", "detail")] + [
+        (
+            item["run_id"],
+            "ok" if item["ok"] else "MISMATCH",
+            "; ".join(item["problems"]),
+        )
+        for item in report["details"]
+    ]
+    width = max(len(row[0]) for row in rows)
+    for run_id, status, detail in rows:
+        line = f"{run_id:<{width}}  {status:<8}  {detail}".rstrip()
+        typer.echo(line)
+    typer.echo(
+        f"{report['session_id']}: {report['runs']} runs, "
+        f"{report['mismatches']} mismatches"
+    )
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(
+            json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+        )
+        typer.echo(f"wrote {out}")
+    if not report["ok"]:
+        raise typer.Exit(code=1)

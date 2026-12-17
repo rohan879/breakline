@@ -40,7 +40,6 @@ def test_help_lists_all_commands() -> None:
     "args",
     [
         ["robust", "var/sessions/example"],
-        ["verify", "var/sessions/example"],
         ["baseline", "nothing", "--brief", "brief.json"],
         ["session", "run", "--brief", "brief.json", "--arm", "ultrafast"],
         ["serve"],
