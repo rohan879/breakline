@@ -341,7 +341,22 @@ def test_crosses_building_two_cells_is_critical(tiny) -> None:
     diag = _diag(compiled, "crosses_building")
     assert diag.severity == "critical"
     assert "1 building" in diag.message
+    assert "(main line)" in diag.message
     assert not compiled.feasible
+
+
+def test_crosses_building_names_tie_in_source(tiny) -> None:
+    # Main line at left bank setback 0, ch 48-88, is clear of buildings; the
+    # end tie-in alone crosses 3 buildings.
+    compiled = compile_scheme(
+        tiny,
+        _scheme(_bank(bank="left", setback=0, from_ch=48, to_ch=88, crest=19.5)),
+    )
+    diag = _diag(compiled, "crosses_building")
+    assert diag.severity == "critical"
+    assert "3 buildings" in diag.message
+    assert "(end tie-in)" in diag.message
+    assert "main line" not in diag.message
 
 
 def test_crosses_building_counts_distinct_buildings(tiny) -> None:

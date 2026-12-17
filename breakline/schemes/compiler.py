@@ -417,12 +417,35 @@ def compile_scheme(site: SitePack, scheme: Scheme) -> CompiledScheme:
             location = _cell_centroid(overlap_arr, grid)
             noun = "building" if building_count == 1 else "buildings"
             cell_noun = "cell" if len(overlap_cells) == 1 else "cells"
+            main_overlap = {int(c) for c in main_flat if int(c) in building_map}
+            tie_overlap = set(overlap_cells) - main_overlap
+            sources: list[str] = []
+            if main_overlap:
+                sources.append("main line")
+            if tie_overlap:
+                tie_masks: list[tuple[str, set[int]]] = []
+                for end, tie in (("start", start_tie), ("end", end_tie)):
+                    if tie is None:
+                        continue
+                    tie_mask = (
+                        _rasterise_element(tie, element.kind, grid) & ~site.channel
+                    )
+                    tie_masks.append(
+                        (end, {int(c) for c in np.flatnonzero(tie_mask.ravel())})
+                    )
+                matched: set[int] = set()
+                for end, cells in tie_masks:
+                    if tie_overlap & cells:
+                        sources.append(f"{end} tie-in")
+                        matched |= tie_overlap & cells
+                if tie_overlap - matched:
+                    sources.append("tie-in")
             add(
                 "crosses_building",
                 severity,
                 index,
                 f"Crosses {building_count} {noun} ({len(overlap_cells)} {cell_noun}) "
-                f"at {loc_text}",
+                f"at {loc_text} ({', '.join(sources)})",
                 location=location,
                 value=float(building_count),
             )
