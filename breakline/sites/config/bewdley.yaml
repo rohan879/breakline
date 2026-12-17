@@ -23,7 +23,7 @@ boundaries:
   inflow_edge: N # channel cells on row 0
   outflow_edge: S # channel cells on last row
   outflow_kind: stage # stage_down = stage_ref - initial_slope * chan_dist(edge) = stage_ref - 0.32 for Bewdley
-  outflow_pad_cells: 3 # spike: stage edge spans the outlet channel cells +/- 3 cells
+  outflow_pad_cells: 0 # deviation from spike (3): stage edge spans only the outlet channel cells
   floodplain_edges: wall # spike behaviour; "free" is a P2 experiment only
 manning_n: 0.035
 initial_slope: 4.03e-4 # 0.32 m over 795 m
@@ -44,6 +44,7 @@ climate_allowances: # Severn Middle Worcestershire
   - {label: "2080s higher central", uplift_pct: 40}
   - {label: "2080s upper end", uplift_pct: 67}
 ea_crest_fallback_m_aod: 22.9 # for assets with no crest (2025 Beales Corner): median Severnside crest
+ea_crest_overrides: {"164677": 23.30} # assumption: asset 164677 crest raised from registered 22.30 to 23.30 m AOD
 limitations:
   - "LiDAR (composite, post-2006) contains the permanent Severnside walls but not demountables."
   - "Property counts are OS Open UPRN points inside buildings and include some non-dwellings."

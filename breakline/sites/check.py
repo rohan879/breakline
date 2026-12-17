@@ -45,7 +45,7 @@ BUILDING_KEYS = {
 }
 DEFENCE_KEYS = {"asset_id", "kind", "crest_m_aod", "crest_source", "built"}
 DEFENCE_KINDS = {"wall", "demountable", "embankment"}
-CREST_SOURCES = {"effective", "actual", "fallback"}
+CREST_SOURCES = {"effective", "actual", "fallback", "override"}
 
 
 class SiteCheckError(ValueError):

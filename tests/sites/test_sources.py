@@ -447,7 +447,7 @@ def test_bewdley_config_matches_spec() -> None:
         "inflow_edge": "N",
         "outflow_edge": "S",
         "outflow_kind": "stage",
-        "outflow_pad_cells": 3,
+        "outflow_pad_cells": 0,
         "floodplain_edges": "wall",
     }
     assert cfg["manning_n"] == 0.035
@@ -471,6 +471,7 @@ def test_bewdley_config_matches_spec() -> None:
         "uplift_pct": 67,
     }
     assert cfg["ea_crest_fallback_m_aod"] == 22.9
+    assert cfg["ea_crest_overrides"] == {"164677": 23.3}
     assert len(cfg["limitations"]) == 2
 
 

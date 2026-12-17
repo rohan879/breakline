@@ -203,8 +203,8 @@ def test_defences_in_pack() -> None:
     # 17 assets in the bbox with a kept asset_sub_type.
     assert len(by_id) == 17
     assert by_id["164677"]["kind"] == "wall"
-    assert by_id["164677"]["crest_m_aod"] == pytest.approx(22.3)
-    assert by_id["164677"]["crest_source"] == "actual"
+    assert by_id["164677"]["crest_m_aod"] == pytest.approx(23.3)
+    assert by_id["164677"]["crest_source"] == "override"
     assert by_id["164677"]["built"] == "2007"
     assert by_id["77860"]["kind"] == "demountable"
     assert by_id["77860"]["crest_m_aod"] == pytest.approx(23.3)
@@ -501,6 +501,16 @@ def test_defences_mapping_and_fallback() -> None:
     x, y = result["features"][0]["geometry"]["coordinates"][0]
     assert 377000 < x < 380000 and 275000 < y < 277000
 
+    overridden = defences.build_defences(
+        features, fallback_m=fallback, overrides={"2": 23.3}
+    )
+    over_by_id = {
+        f["properties"]["asset_id"]: f["properties"] for f in overridden["features"]
+    }
+    assert over_by_id["2"]["crest_m_aod"] == pytest.approx(23.3)
+    assert over_by_id["2"]["crest_source"] == "override"
+    assert over_by_id["3"]["crest_source"] == "fallback"
+
 
 def test_hydrology_timestamps_with_z_and_suspect_quality() -> None:
     items = [
@@ -737,3 +747,15 @@ def test_config_validates_and_rejects_unknown_keys() -> None:
     raw["unknown_key"] = 1
     with pytest.raises(ValidationError):
         SiteConfig.model_validate(raw)
+
+
+def test_outflow_boundary_is_unpadded() -> None:
+    pack = load_path(PACK)
+    outflow = [b for b in pack.manifest.boundaries if b.kind == "stage"]
+    assert len(outflow) == 1
+    channel_cells = np.flatnonzero(pack.channel[-1, :])
+    assert outflow[0].edge == "S"
+    assert (outflow[0].start, outflow[0].end) == (
+        int(channel_cells.min()),
+        int(channel_cells.max()),
+    )

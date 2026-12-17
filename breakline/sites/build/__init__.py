@@ -222,7 +222,9 @@ def build(
 
     # 11. Defences
     defences_ea = build_defences_file(
-        raw_dir / "defences.json", fallback_m=cfg.ea_crest_fallback_m_aod
+        raw_dir / "defences.json",
+        fallback_m=cfg.ea_crest_fallback_m_aod,
+        overrides=cfg.ea_crest_overrides,
     )
     print(f"defences: {len(defences_ea['features'])} assets")
 

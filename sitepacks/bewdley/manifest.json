@@ -29,8 +29,8 @@
     },
     {
       "edge": "S",
-      "start": 147,
-      "end": 163,
+      "start": 150,
+      "end": 160,
       "kind": "stage",
       "free_slope": null
     }
@@ -160,5 +160,5 @@
     "LiDAR (composite, post-2006) contains the permanent Severnside walls but not demountables.",
     "Property counts are OS Open UPRN points inside buildings and include some non-dwellings."
   ],
-  "built_utc": "2026-12-17T08:20:10Z"
+  "built_utc": "2026-12-17T13:47:01Z"
 }

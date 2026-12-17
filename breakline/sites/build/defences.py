@@ -40,9 +40,13 @@ def _built_year(text: str | None) -> str | None:
 
 
 def build_defences(
-    features: list[dict[str, Any]], *, fallback_m: float
+    features: list[dict[str, Any]],
+    *,
+    fallback_m: float,
+    overrides: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     """Filter, classify and reproject EA defence features to EPSG:27700."""
+    overrides = overrides or {}
     transformer = Transformer.from_crs(4326, 27700, always_xy=True)
     out: list[dict[str, Any]] = []
     for feature in features:
@@ -50,7 +54,11 @@ def build_defences(
         kind = KIND_BY_SUBTYPE.get(props.get("asset_sub_type"))
         if kind is None:
             continue
-        if props.get("effective_cl") is not None:
+        asset_id = str(props["asset_id"])
+        if asset_id in overrides:
+            crest = float(overrides[asset_id])
+            crest_source = "override"
+        elif props.get("effective_cl") is not None:
             crest = float(props["effective_cl"])
             crest_source = "effective"
         elif props.get("actual_dcl") is not None:
@@ -64,7 +72,7 @@ def build_defences(
             {
                 "type": "Feature",
                 "properties": {
-                    "asset_id": str(props["asset_id"]),
+                    "asset_id": asset_id,
                     "kind": kind,
                     "crest_m_aod": round(crest, 3),
                     "crest_source": crest_source,
@@ -76,6 +84,13 @@ def build_defences(
     return {"type": "FeatureCollection", "features": out}
 
 
-def build_defences_file(path: Path, *, fallback_m: float) -> dict[str, Any]:
+def build_defences_file(
+    path: Path,
+    *,
+    fallback_m: float,
+    overrides: dict[str, float] | None = None,
+) -> dict[str, Any]:
     document = json.loads(path.read_text(encoding="utf-8"))
-    return build_defences(document.get("features", []), fallback_m=fallback_m)
+    return build_defences(
+        document.get("features", []), fallback_m=fallback_m, overrides=overrides
+    )

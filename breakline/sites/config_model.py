@@ -81,6 +81,7 @@ class SiteConfig(Model):
     default_event: str
     climate_allowances: list[ClimateAllowanceConfig]
     ea_crest_fallback_m_aod: float
+    ea_crest_overrides: dict[str, float] = Field(default_factory=dict)
     limitations: list[str]
 
     @field_validator("bbox")

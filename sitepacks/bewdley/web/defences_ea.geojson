@@ -6,8 +6,8 @@
       "properties": {
         "asset_id": "164677",
         "kind": "wall",
-        "crest_m_aod": 22.3,
-        "crest_source": "actual",
+        "crest_m_aod": 23.3,
+        "crest_source": "override",
         "built": "2007"
       },
       "geometry": {
