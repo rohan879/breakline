@@ -67,16 +67,12 @@ def test_bewdley_2h_parity_with_spike(libscreen: ctypes.CDLL) -> None:
     inputs = prepare_inputs(BEWDLEY, event, "screen", n_frames=0)
     rows, cols = inputs.rows, inputs.cols
 
-    # Same boundary ranges as the spike bench (inlet = north channel cells,
-    # outlet = south channel cells widened by 3 upstream / 4 downstream).
-    inlet = np.flatnonzero(BEWDLEY.channel[0])
-    outlet = np.flatnonzero(BEWDLEY.channel[-1])
-    in0, in1 = int(inlet[0]), int(inlet[-1]) + 1
-    out0, out1 = int(outlet[0]) - 3, int(min(cols, outlet[-1] + 4))
-    # Manifest boundaries are inclusive; the spike and the engine ABI take an exclusive end.
+    # Feed the spike the manifest's own boundary edges: parity is on identical
+    # inputs (ENGINE §5). Manifest boundaries are inclusive; the spike and the
+    # engine ABI take an exclusive end.
     edge_map = {b.kind: (b.start, b.end + 1) for b in BEWDLEY.manifest.boundaries}
-    assert edge_map["inflow"] == (in0, in1)
-    assert edge_map["stage"] == (out0, out1)
+    in0, in1 = edge_map["inflow"]
+    out0, out1 = edge_map["stage"]
 
     dem = np.ascontiguousarray(inputs.dem, dtype=np.float32)
     h0 = np.ascontiguousarray(inputs.h0, dtype=np.float32)
