@@ -1,0 +1,640 @@
+"""Tests for the Bewdley site pack and build steps (SITES §4, §8, P1-B1)."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import numpy as np
+import pytest
+from shapely.geometry import LineString, box
+from shapely.ops import substring
+from typer.testing import CliRunner
+
+from breakline.cli import app
+from breakline.contracts import BankProfiles, GridSpec, SiteManifest
+from breakline.sites.build import (
+    banks,
+    channel,
+    chan_dist,
+    defences,
+    dem,
+    events,
+    outlines,
+    rating,
+)
+from breakline.sites.build.areas import build_areas
+from breakline.sites.check import check_path
+from breakline.sites.config_model import load_config
+from breakline.sites.sitepack import SITEPACKS_ROOT, load_path
+
+runner = CliRunner()
+
+ROOT = Path(__file__).resolve().parents[2]
+PACK = SITEPACKS_ROOT / "bewdley"
+REFERENCE = ROOT / "tests" / "reference"
+RAW = ROOT / "data" / "raw" / "bewdley"
+BEWDLEY_CFG = ROOT / "breakline" / "sites" / "config" / "bewdley.yaml"
+
+
+def _read_json(path: Path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+# ---------- committed pack (runs in CI without raw data) ----------
+
+
+def test_committed_pack_passes_cli_check() -> None:
+    result = runner.invoke(app, ["site", "check", "bewdley"])
+
+    assert result.exit_code == 0, result.output
+    assert "ok bewdley" in result.output
+    assert "cells=28160" in result.output
+    assert "buildings=" in result.output
+    assert "events=3" in result.output
+
+
+def test_pack_is_within_size_limit() -> None:
+    size = sum(p.stat().st_size for p in PACK.rglob("*") if p.is_file())
+    assert size <= 25 * 1024 * 1024, size
+
+
+def test_bewdley_parity_with_spike() -> None:
+    pack = load_path(PACK)
+    spike_dem = np.load(REFERENCE / "bewdley_spike_dem.npy")
+    spike_channel = np.load(REFERENCE / "bewdley_spike_channel.npy")
+
+    assert pack.manifest.grid.rows == 160
+    assert pack.manifest.grid.cols == 176
+    assert pack.dem.shape == (160, 176)
+    assert pack.dem.dtype == np.float32
+    assert np.max(np.abs(pack.dem.astype(np.float64) - spike_dem)) <= 1e-4
+    assert pack.channel.shape == (160, 176)
+    intersection = int((pack.channel & spike_channel).sum())
+    union = int((pack.channel | spike_channel).sum())
+    iou = intersection / union
+    assert iou >= 0.99, iou
+    assert int(pack.channel.sum()) == int(spike_channel.sum()) == 1191
+
+
+def test_bank_orientation() -> None:
+    pack = load_path(PACK)
+    left = pack.banks["left"]
+    right = pack.banks["right"]
+
+    # NS flow: both banks run downstream (north -> south, y decreasing).
+    for line in (left, right):
+        assert isinstance(line, LineString)
+        assert line.coords[0][1] > line.coords[-1][1]
+    # Left bank is east (larger x) of the right bank along the reach.
+    for ch in (100.0, 400.0, 800.0, 1100.0):
+        lx = left.interpolate(ch).x
+        rx = right.interpolate(ch).x
+        assert lx > rx, (ch, lx, rx)
+
+
+def test_chainage_round_trip() -> None:
+    pack = load_path(PACK)
+    for line in pack.banks.values():
+        for a, b in ((0.0, 100.0), (150.0, 400.0), (600.0, 900.0)):
+            segment = substring(line, a, b)
+            assert segment.length == pytest.approx(b - a, abs=1.0)
+
+
+def test_buildings_and_properties_thresholds() -> None:
+    pack = load_path(PACK)
+    # SITES §8 (corrected to the real grid-bbox counts, PROGRESS Decisions).
+    assert len(pack.buildings) >= 500
+    assert sum(int(b["units"]) for b in pack.buildings) >= 1000
+    assert pack.manifest.building_count == len(pack.buildings)
+    assert pack.manifest.property_count == sum(int(b["units"]) for b in pack.buildings)
+
+
+def test_outlines_present_for_validation_events() -> None:
+    pack = load_path(PACK)
+    nov = pack.events["nov2000"]
+    oct_ = pack.events["oct1998"]
+    feb = pack.events["feb2020"]
+
+    assert nov.has_outline and oct_.has_outline
+    assert not feb.has_outline
+    assert set(pack.manifest.validation_events) == {"nov2000", "oct1998"}
+    assert int(pack.outlines["nov2000"].sum()) > 0
+    assert int(pack.outlines["oct1998"].sum()) > 0
+    assert pack.outlines["nov2000"].shape == (160, 176)
+    assert pack.outlines["nov2000"].dtype == np.bool_
+
+
+def test_event_series_values_from_real_data() -> None:
+    pack = load_path(PACK)
+    nov = pack.events["nov2000"]
+    assert nov.peak_utc == "2000-11-02T11:00:00Z"
+    assert nov.peak_inflow_m3s == pytest.approx(506.16, abs=1e-3)
+    assert nov.start_utc == "2000-10-31T22:00:00Z"  # peak - 37 h
+    t = np.asarray(nov.series.t_s)
+    assert t[0] == 0.0
+    assert t[-1] == 49 * 3600.0
+    assert len(t) == 197
+    assert np.allclose(np.diff(t), 900.0)
+    # Screen window: peak - 5 h .. peak + 1 h; full: peak - 36 h .. peak + 12 h.
+    # t_s starts 1 h before the full window (peak - 37 h).
+    assert nov.screen_window.start_s == 32 * 3600.0
+    assert nov.screen_window.end_s == 38 * 3600.0
+    assert nov.full_window.start_s == 3600.0
+    assert nov.full_window.end_s == 49 * 3600.0
+    stage = np.asarray(nov.series.stage_ref_m)
+    inflow = np.asarray(nov.series.inflow_m3s)
+    peak_index = int(np.argmax(inflow))
+    assert inflow[peak_index] == pytest.approx(506.16, abs=1e-3)
+    assert stage[peak_index] == pytest.approx(5.563 + 17.0, abs=1e-3)
+    assert nov.series.stage_down_m is not None
+    down = np.asarray(nov.series.stage_down_m)
+    assert down[peak_index] == pytest.approx(
+        stage[peak_index] - 4.03e-4 * 791.0, abs=2e-3
+    )
+    assert "flow-i-900-m3s-qualified" in nov.source
+    assert "level-i-900-m-qualified" in nov.source
+
+
+def test_feb2020_event() -> None:
+    pack = load_path(PACK)
+    feb = pack.events["feb2020"]
+    assert feb.peak_utc == "2020-02-26T15:00:00Z"
+    assert feb.peak_inflow_m3s == pytest.approx(522.676, abs=1e-3)
+
+
+def test_manifest_values() -> None:
+    manifest = SiteManifest.model_validate(_read_json(PACK / "manifest.json"))
+    assert manifest.grid.rows == 160 and manifest.grid.cols == 176
+    assert manifest.grid.dx == 8.0
+    assert manifest.grid.x0 == 377550.0 and manifest.grid.y_top == 276650.0
+    assert manifest.render_grid.dx == 2.0
+    assert manifest.render_grid.rows == 640 and manifest.render_grid.cols == 704
+    assert manifest.gauge.station_id == "2001"
+    assert manifest.gauge.xy == (378235.0, 276165.0)
+    assert manifest.gauge.level_datum_m_aod == 17.0
+    assert manifest.setbacks_m == [0, 16, 32, 64, 96]
+    assert manifest.bed_depth_m == 1.6
+    assert manifest.manning_n == 0.035
+    assert manifest.initial_slope == pytest.approx(4.03e-4)
+    assert manifest.events == ["nov2000", "oct1998", "feb2020"]
+    assert manifest.default_event == "nov2000"
+    assert manifest.rating is not None
+    assert len(manifest.climate_allowances) == 5
+    assert manifest.attribution
+    inflow = [b for b in manifest.boundaries if b.kind == "inflow"]
+    outflow = [b for b in manifest.boundaries if b.kind == "stage"]
+    assert inflow and all(b.edge == "N" for b in inflow)
+    assert outflow and all(b.edge == "S" for b in outflow)
+
+
+def test_defences_in_pack() -> None:
+    pack = load_path(PACK)
+    by_id = {str(d["asset_id"]): d for d in pack.defences_ea}
+    # 17 assets in the bbox with a kept asset_sub_type.
+    assert len(by_id) == 17
+    assert by_id["164677"]["kind"] == "wall"
+    assert by_id["164677"]["crest_m_aod"] == pytest.approx(22.3)
+    assert by_id["164677"]["crest_source"] == "actual"
+    assert by_id["164677"]["built"] == "2007"
+    assert by_id["77860"]["kind"] == "demountable"
+    assert by_id["77860"]["crest_m_aod"] == pytest.approx(23.3)
+    assert by_id["77860"]["crest_source"] == "effective"
+    assert by_id["793195"]["kind"] == "wall"  # Flood Gate counts as wall
+    assert by_id["793195"]["crest_source"] == "fallback"
+    assert by_id["793195"]["crest_m_aod"] == pytest.approx(22.9)
+    # Kept geometries are EPSG:27700 lines inside/near the bbox.
+    for d in pack.defences_ea:
+        assert d["geometry"].bounds[0] > 370000
+
+
+def test_bank_profiles_in_pack() -> None:
+    profiles = BankProfiles.model_validate(_read_json(PACK / "bank_profiles.json"))
+    manifest = SiteManifest.model_validate(_read_json(PACK / "manifest.json"))
+    assert profiles.step_m == 25.0
+    for info in manifest.banks:
+        values = profiles.profiles[info.bank]
+        assert set(values) == {"0", "16", "32", "64", "96"}
+        expected = len(np.arange(0.0, info.length_m, 25.0))
+        for series in values.values():
+            assert len(series) == expected
+        # At least some floodplain ground values exist.
+        assert any(v is not None for v in values["16"])
+
+
+def test_bank_profiles_sample_pre_bed_lowering_dem() -> None:
+    """SITES §4.5: profile values come from the 8 m DEM before bed lowering.
+
+    Setback-0 points sit on the outer face of channel cells, so the bilinear
+    stencil is half channel cell: sampling the lowered bed biased every
+    setback-0 value low (by up to 0.96 m in the first pack).
+    """
+    from breakline.sites.build.profiles import sample_ground
+
+    pack = load_path(PACK)
+    manifest = pack.manifest
+    dem_pre = pack.dem.astype(np.float64) + manifest.bed_depth_m * pack.channel
+    for info in manifest.banks:
+        line = pack.banks[info.bank]
+        values = pack.profiles.profiles[info.bank]["0"]
+        checked = 0
+        for index, value in enumerate(values):
+            if value is None:
+                continue
+            chainage = 25.0 * index
+            if chainage >= line.length:
+                x, y = line.coords[-1]
+            else:
+                x, y = substring(line, 0.0, chainage).coords[-1]
+            expected = sample_ground(dem_pre, pack.channel, manifest.grid, x, y)
+            assert expected is not None
+            assert value == pytest.approx(expected, abs=2e-3)
+            checked += 1
+        assert checked >= 20  # the series is real data, not all-null
+
+
+# ---------- rating fit ----------
+
+
+def test_rating_fit_recovers_known_curve() -> None:
+    q = np.linspace(5.0, 500.0, 400)
+    stage = 16.2 + 0.21 * q**0.58
+    curve, rmse = rating.fit_rating(list(zip(q.tolist(), stage.tolist())))
+    # z0 is grid-searched in 0.05 m steps, so it lands within one step of 16.2.
+    assert curve.z0 == pytest.approx(16.2, abs=0.051)
+    assert curve.a == pytest.approx(0.21, rel=0.06)
+    assert curve.b == pytest.approx(0.58, abs=0.03)
+    assert rmse < 0.01
+
+
+@pytest.mark.skipif(not RAW.is_dir(), reason="raw Bewdley data not downloaded")
+def test_bewdley_rating_rmse() -> None:
+    cfg = load_config("bewdley")
+    pairs = events.collect_q_stage_pairs(cfg, RAW)
+    curve, rmse = rating.fit_rating(pairs)
+    assert rmse <= 0.15, rmse
+    manifest = SiteManifest.model_validate(_read_json(PACK / "manifest.json"))
+    assert manifest.rating is not None
+    assert manifest.rating.z0 == pytest.approx(curve.z0, abs=0.051)
+    assert manifest.rating.a == pytest.approx(curve.a, rel=1e-6)
+    assert manifest.rating.b == pytest.approx(curve.b, rel=1e-6)
+
+
+# ---------- step-level edge cases ----------
+
+
+def test_fill_nans_nearest_valid_and_fraction_limit() -> None:
+    arr = np.array([[1.0, np.nan, np.nan], [2.0, np.nan, 5.0]], dtype=np.float32)
+    filled, count = dem.fill_nans(arr, max_fraction=0.5)
+    assert count == 3
+    assert np.isfinite(filled).all()
+    assert filled[0, 1] == pytest.approx(1.0)
+    assert filled[0, 2] == pytest.approx(5.0)
+    assert filled[1, 1] in (2.0, 5.0)  # equidistant neighbours
+
+    mostly_nan = np.full((10, 10), np.nan, dtype=np.float32)
+    mostly_nan[0, 0] = 1.0
+    with pytest.raises(ValueError):
+        dem.fill_nans(mostly_nan)
+
+
+def test_row_window_channel_rule() -> None:
+    dem8 = np.full((3, 20), 25.0, dtype=np.float32)
+    dem8[0, 2:5] = 18.0  # western tributary
+    dem8[0, 14:16] = 18.0  # main channel
+    dem8[1, 10:12] = 18.0
+    dem8[2, 0:20] = 18.0
+    mask = channel.extract_channel(
+        dem8,
+        dx=8.0,
+        max_z=19.0,
+        keep="row_window",
+        row_window_m=105.0,
+        flow_axis="NS",
+    )
+    # Row 0: easternmost channel cell is 15; keep cells within 105 m west (>= 2).
+    assert (
+        mask[0].tolist()
+        == [False] * 2 + [True] * 3 + [False] * 9 + [True, True] + [False] * 4
+    )
+    assert mask[1, 10:12].all() and mask[1].sum() == 2
+    # Row 2 is all channel: keep the 105 m (13 cells) west of the east cell 19.
+    assert not mask[2, :6].any()
+    assert mask[2, 6:].all()
+
+
+def test_largest_component_channel_rule() -> None:
+    dem8 = np.full((6, 8), 25.0, dtype=np.float32)
+    dem8[:, 3:5] = 18.0  # touches N and S
+    dem8[2:4, 0:2] = 18.0  # disconnected blob
+    mask = channel.extract_channel(
+        dem8,
+        dx=8.0,
+        max_z=19.0,
+        keep="largest_component",
+        row_window_m=0.0,
+        flow_axis="NS",
+    )
+    assert mask[:, 3:5].all()
+    assert not mask[2:4, 0:2].any()
+
+
+def test_chan_dist_sign_and_nan() -> None:
+    grid = GridSpec(rows=4, cols=3, dx=8.0, x0=100.0, y_top=200.0)
+    mask = np.zeros((4, 3), dtype=bool)
+    mask[:, 1] = True
+    dist = chan_dist.chan_dist(mask, grid, (112.0, 200.0), "NS")
+    assert np.isnan(dist[~mask]).all()
+    # Positive downstream: the gauge is at the north edge, so cells south of it are positive.
+    assert dist[0, 1] == pytest.approx(4.0)
+    assert dist[3, 1] == pytest.approx(28.0)
+
+
+def test_bank_trace_skips_and_limits_missing_rows() -> None:
+    grid = GridSpec(rows=10, cols=8, dx=8.0, x0=0.0, y_top=80.0)
+    mask = np.zeros((10, 8), dtype=bool)
+    mask[:, 3:5] = True
+    mask[4, :] = False  # one row missing (10% > 5%)
+    with pytest.raises(ValueError):
+        banks.trace_banks(mask, grid, "NS")
+
+    mask[4, 3:5] = True
+    traced = banks.trace_banks(mask, grid, "NS")
+    left, right = traced["left"], traced["right"]
+    # Outer faces of channel cells 3..4: west face x=24, east face x=40.
+    assert left.coords[0][0] == pytest.approx(40.0)
+    assert right.coords[0][0] == pytest.approx(24.0)
+    assert left.coords[0][1] > left.coords[-1][1]
+
+
+def test_bank_trace_smooths_cross_stream_for_we_flow() -> None:
+    """SITES §4.4 for WE flow: smooth y (cross-stream), keep x (column centres).
+
+    The first pack smoothed x for both axes, leaving WE banks jagged and
+    displacing the first vertex downstream.
+    """
+    grid = GridSpec(rows=30, cols=8, dx=8.0, x0=0.0, y_top=240.0)
+    mask = np.zeros((30, 8), dtype=bool)
+    for col in range(8):
+        top = 10 + (col % 4)  # jagged north face: rows 10, 11, 12, 13, ...
+        mask[top : top + 6, col] = True
+    traced = banks.trace_banks(mask, grid, "WE")
+    for bank, line in traced.items():
+        coords = np.asarray(line.coords)
+        # Along-bank x stays on the column centres: 4, 12, 20, ...
+        assert coords[0, 0] == pytest.approx(4.0)
+        assert coords[-1, 0] == pytest.approx(4.0 + 7 * 8.0)
+        # Cross-stream y is smoothed: no raw 16 m jumps between neighbours.
+        assert int(np.max(np.abs(np.diff(coords[:, 1])))) <= 8
+        # WE banks run west -> east (downstream).
+        assert coords[0, 0] < coords[-1, 0]
+
+
+def test_outline_interval_matching() -> None:
+    features = [
+        {
+            "properties": {
+                "name": "Autumn 2000",
+                "start_date": "2000-09-01T00:00:00Z",
+                "end_date": "2000-11-15T00:00:00Z",
+            }
+        },
+        {
+            "properties": {
+                "name": "Oct 1998",
+                "start_date": "1998-10-26T00:00:00Z",
+                "end_date": "1998-10-31T00:00:00Z",
+            }
+        },
+        {
+            "properties": {
+                "name": "Dec 1960",
+                "start_date": "1960-12-01T00:00:00Z",
+                "end_date": "1960-12-01T00:00:00Z",
+            }
+        },
+    ]
+    cfg = load_config("bewdley")
+    matched = outlines.match_outlines(features, cfg.events)
+    assert [f["properties"]["name"] for f in matched["nov2000"]] == ["Autumn 2000"]
+    assert [f["properties"]["name"] for f in matched["oct1998"]] == ["Oct 1998"]
+    assert matched["feb2020"] == []
+
+
+def test_outline_rasterisation_clips_to_bbox() -> None:
+    grid = GridSpec(rows=4, cols=4, dx=8.0, x0=0.0, y_top=32.0)
+    huge = box(-1000.0, -1000.0, 1000.0, 1000.0)
+    raster = outlines.rasterise_outline([huge], grid)
+    assert raster.shape == (4, 4)
+    assert raster.all()
+    # Cell-centre rule: a polygon covering only the left half of cell (0,0) is off.
+    corner = box(0.0, 28.0, 2.0, 32.0)
+    raster2 = outlines.rasterise_outline([corner], grid)
+    assert not raster2.any()
+
+
+def test_defences_mapping_and_fallback() -> None:
+    fallback = 22.9
+    features = [
+        {
+            "type": "Feature",
+            "properties": {
+                "asset_id": "1",
+                "asset_sub_type": "Natural High Ground",
+                "asset_start_date": None,
+                "actual_dcl": None,
+                "effective_cl": None,
+            },
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [[-2.32, 52.38], [-2.31, 52.38]],
+            },
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "asset_id": "2",
+                "asset_sub_type": "Wall",
+                "asset_start_date": "01/05/2007",
+                "actual_dcl": 22.3,
+                "effective_cl": None,
+            },
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [[-2.32, 52.38], [-2.31, 52.38]],
+            },
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "asset_id": "3",
+                "asset_sub_type": "Flood Gate",
+                "asset_start_date": "01/08/2025",
+                "actual_dcl": None,
+                "effective_cl": None,
+            },
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [[-2.32, 52.38], [-2.31, 52.38]],
+            },
+        },
+    ]
+    result = defences.build_defences(features, fallback_m=fallback)
+    assert [f["properties"]["asset_id"] for f in result["features"]] == ["2", "3"]
+    by_id = {f["properties"]["asset_id"]: f["properties"] for f in result["features"]}
+    assert by_id["2"]["kind"] == "wall"
+    assert by_id["2"]["crest_source"] == "actual"
+    assert by_id["2"]["built"] == "2007"
+    assert by_id["3"]["kind"] == "wall"
+    assert by_id["3"]["crest_source"] == "fallback"
+    assert by_id["3"]["crest_m_aod"] == pytest.approx(22.9)
+    # WGS84 -> EPSG:27700
+    x, y = result["features"][0]["geometry"]["coordinates"][0]
+    assert 377000 < x < 380000 and 275000 < y < 277000
+
+
+def test_hydrology_timestamps_with_z_and_suspect_quality() -> None:
+    items = [
+        {"dateTime": "2000-10-28T00:00:00Z", "value": 100.0, "quality": "Good"},
+        {"dateTime": "2000-10-28T00:15:00Z", "value": 110.0, "quality": "Suspect"},
+        {"dateTime": "2000-10-28T00:30:00Z", "value": None, "quality": "Good"},
+        {"dateTime": "2000-10-28T00:45:00Z", "value": 120.0, "quality": "Good"},
+    ]
+    parsed, suspect = events.parse_readings(items)
+    assert len(parsed) == 3
+    assert suspect == 1
+    assert parsed[0][0] == datetime(2000, 10, 28, 0, 0, tzinfo=UTC)
+    assert parsed[1][1] == 110.0
+
+
+def test_event_gap_rules() -> None:
+    peak = datetime(2000, 1, 2, 12, 0, tzinfo=UTC)
+    start = peak - timedelta(hours=40)
+    times = [start + timedelta(minutes=15 * i) for i in range(220)]
+    flow = [(t, 100.0) for t in times]
+    # 90-min level gap (within 2 h) interpolates.
+    level = [(t, 1.0 + 0.01 * i) for i, t in enumerate(times) if not (10 <= i < 16)]
+    event = events.assemble_event(
+        "test",
+        label="Test",
+        peak=peak,
+        flow=flow,
+        level=level,
+        datum=17.0,
+        screen_hours=6,
+        initial_slope=4.03e-4,
+        outflow_dist=791.0,
+        source="x",
+    )
+    stage = np.asarray(event.series.stage_ref_m)
+    assert len(stage) == 197
+    assert event.series.stage_down_m is not None
+
+    # 3-hour gap inside the full window fails.
+    level_bad = [(t, 1.0) for i, t in enumerate(times) if not (10 <= i < 22)]
+    with pytest.raises(ValueError):
+        events.assemble_event(
+            "test",
+            label="Test",
+            peak=peak,
+            flow=flow,
+            level=level_bad,
+            datum=17.0,
+            screen_hours=6,
+            initial_slope=4.03e-4,
+            outflow_dist=791.0,
+            source="x",
+        )
+
+
+def test_build_areas_counts_and_chainage(tmp_path: Path) -> None:
+    banks_map = {
+        "left": LineString([(100.0, 100.0), (100.0, 0.0)]),
+        "right": LineString([(60.0, 100.0), (60.0, 0.0)]),
+    }
+    area_doc = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"id": "east", "name": "East"},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [
+                            [110.0, 80.0],
+                            [130.0, 80.0],
+                            [130.0, 50.0],
+                            [110.0, 50.0],
+                            [110.0, 80.0],
+                        ]
+                    ],
+                },
+            }
+        ],
+    }
+    tmp = tmp_path / "areas.geojson"
+    tmp.write_text(json.dumps(area_doc), encoding="utf-8")
+    geojson, infos = build_areas(
+        tmp,
+        buildings=[
+            {"area_id": "east", "units": 3},
+            {"area_id": "east", "units": 2},
+            {"area_id": None, "units": 1},
+        ],
+        banks=banks_map,
+    )
+    assert geojson["features"][0]["properties"]["id"] == "east"
+    assert len(infos) == 1
+    info = infos[0]
+    assert info.bank == "left"
+    assert info.building_count == 2
+    assert info.property_count == 5
+    assert info.chainage_m == pytest.approx((20.0, 50.0))
+
+
+def test_build_areas_missing_file_is_empty(tmp_path: Path) -> None:
+    geojson, infos = build_areas(tmp_path / "absent.geojson", buildings=[], banks={})
+    assert infos == []
+    assert geojson["features"] == []
+
+
+# ---------- full build from cached raw data ----------
+
+
+@pytest.mark.skipif(not RAW.is_dir(), reason="raw Bewdley data not downloaded")
+def test_build_from_cache_matches_committed_and_is_deterministic(
+    tmp_path: Path,
+) -> None:
+    from breakline.sites.build import build
+
+    first = build("bewdley", out_dir=tmp_path / "one")
+    second = build("bewdley", out_dir=tmp_path / "two")
+    result = check_path(first)
+    assert result.site_id == "bewdley"
+    assert result.channel_pct == pytest.approx(1191 / 28160 * 100, abs=0.01)
+
+    for rel in (
+        "dem.npy",
+        "channel.npy",
+        "chan_dist.npy",
+        "outlines/nov2000.npy",
+        "outlines/oct1998.npy",
+    ):
+        assert (first / rel).read_bytes() == (second / rel).read_bytes(), rel
+        assert (first / rel).read_bytes() == (PACK / rel).read_bytes(), rel
+
+
+def test_config_validates_and_rejects_unknown_keys() -> None:
+    cfg = load_config("bewdley")
+    assert cfg.site_id == "bewdley"
+    assert cfg.bbox == (377550.0, 275370.0, 378958.0, 276650.0)
+    import yaml
+    from pydantic import ValidationError
+    from breakline.sites.config_model import SiteConfig
+
+    raw = yaml.safe_load(BEWDLEY_CFG.read_text())
+    raw["unknown_key"] = 1
+    with pytest.raises(ValidationError):
+        SiteConfig.model_validate(raw)

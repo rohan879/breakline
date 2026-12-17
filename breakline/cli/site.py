@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import typer
 
+from breakline.sites.build import build as build_site
 from breakline.sites.build.tiny import build_tiny
 from breakline.sites.check import SiteCheckError, check
+from breakline.sites.config_model import config_path
 
 site_app = typer.Typer(help="Build and check site packs.")
 
@@ -20,8 +22,11 @@ def build(
         out = build_tiny()
         typer.echo(f"built {out}")
         return
-    typer.echo(f"unknown site: {site_id}", err=True)
-    raise typer.Exit(code=1)
+    if not config_path(site_id).is_file():
+        typer.echo(f"unknown site: {site_id}", err=True)
+        raise typer.Exit(code=1)
+    out = build_site(site_id, refresh=refresh)
+    typer.echo(f"built {out}")
 
 
 @site_app.command("check")

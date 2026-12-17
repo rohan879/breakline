@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "site_id": "bewdley",
+  "name": "Bewdley",
+  "river": "River Severn",
+  "grid": {
+    "rows": 160,
+    "cols": 176,
+    "dx": 8.0,
+    "x0": 377550.0,
+    "y_top": 276650.0,
+    "crs": "EPSG:27700"
+  },
+  "render_grid": {
+    "rows": 640,
+    "cols": 704,
+    "dx": 2.0,
+    "x0": 377550.0,
+    "y_top": 276650.0,
+    "crs": "EPSG:27700"
+  },
+  "boundaries": [
+    {
+      "edge": "N",
+      "start": 43,
+      "end": 47,
+      "kind": "inflow",
+      "free_slope": null
+    },
+    {
+      "edge": "S",
+      "start": 147,
+      "end": 163,
+      "kind": "stage",
+      "free_slope": null
+    }
+  ],
+  "manning_n": 0.035,
+  "bed_depth_m": 1.6,
+  "initial_slope": 0.000403,
+  "active_max_z": 26.0,
+  "max_depth_m": 12.0,
+  "dt_s": 0.45,
+  "rating": {
+    "z0": 16.952,
+    "a": 0.06389016695896797,
+    "b": 0.7167563257311037
+  },
+  "gauge": {
+    "station_id": "2001",
+    "name": "Bewdley",
+    "xy": [
+      378235.0,
+      276165.0
+    ],
+    "level_datum_m_aod": 17.0
+  },
+  "climate_allowances": [
+    {
+      "label": "2050s central",
+      "uplift_pct": 15.0
+    },
+    {
+      "label": "2050s higher central",
+      "uplift_pct": 21.0
+    },
+    {
+      "label": "2080s central",
+      "uplift_pct": 30.0
+    },
+    {
+      "label": "2080s higher central",
+      "uplift_pct": 40.0
+    },
+    {
+      "label": "2080s upper end",
+      "uplift_pct": 67.0
+    }
+  ],
+  "banks": [
+    {
+      "bank": "left",
+      "length_m": 1575.087
+    },
+    {
+      "bank": "right",
+      "length_m": 1552.355
+    }
+  ],
+  "setbacks_m": [
+    0,
+    16,
+    32,
+    64,
+    96
+  ],
+  "areas": [],
+  "events": [
+    "nov2000",
+    "oct1998",
+    "feb2020"
+  ],
+  "validation_events": [
+    "nov2000",
+    "oct1998"
+  ],
+  "default_event": "nov2000",
+  "building_count": 510,
+  "property_count": 1076,
+  "attribution": [
+    "Contains Environment Agency information \u00a9 Environment Agency and/or database right",
+    "Contains OS data \u00a9 Crown copyright and database right 2026"
+  ],
+  "limitations": [
+    "LiDAR (composite, post-2006) contains the permanent Severnside walls but not demountables.",
+    "Property counts are OS Open UPRN points inside buildings and include some non-dwellings."
+  ],
+  "built_utc": "2026-12-17T07:18:15Z"
+}
