@@ -1,0 +1,6 @@
+{
+  "site_id": "tiny",
+  "event_id": "synth",
+  "budget_gbp": 2000000,
+  "priority_areas": ["east"]
+}
