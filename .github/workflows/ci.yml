@@ -1,7 +1,10 @@
 name: CI
 
+# Actions minutes are limited on this private repo, and macOS runners cost
+# about 10x Linux: PRs run once (no branch push), and macOS runs only on main.
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
@@ -11,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ github.event_name == 'push' && fromJSON('["ubuntu-latest", "macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Remove internal docs
