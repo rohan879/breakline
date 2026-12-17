@@ -174,13 +174,19 @@ def compile_scheme(site: SitePack, scheme: Scheme) -> CompiledScheme:
             )
         )
 
-    if len(elements) > MAX_ELEMENTS:
+    # EA assets are as-built ground truth, and the EA baseline has more than 6 of them.
+    counted = sum(
+        1
+        for element in elements
+        if not (isinstance(element, PolylineElement) and element.source == "ea_asset")
+    )
+    if counted > MAX_ELEMENTS:
         add(
             "too_many_elements",
             "critical",
             None,
-            f"Scheme has {len(elements)} elements; the maximum is {MAX_ELEMENTS}",
-            value=float(len(elements)),
+            f"Scheme has {counted} elements; the maximum is {MAX_ELEMENTS}",
+            value=float(counted),
         )
         return CompiledScheme(
             scheme_id=scheme.scheme_id,

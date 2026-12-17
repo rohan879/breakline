@@ -384,6 +384,39 @@ def test_too_many_elements(tiny) -> None:
     assert np.array_equal(compiled.dem, tiny.dem)
 
 
+def _ea_assets(n: int) -> list[PolylineElement]:
+    # Short walls on the west floodplain, clear of the channel (cols 27-32).
+    return [
+        _poly([(20.0, 20.0 + 16 * i), (60.0, 20.0 + 16 * i)], source="ea_asset")
+        for i in range(n)
+    ]
+
+
+def test_ea_assets_do_not_count_toward_element_limit(tiny) -> None:
+    # ENGINE §6 steps 1 and 11: the EA baseline (17 assets at Bewdley) must stay feasible.
+    compiled = compile_scheme(tiny, _scheme(*_ea_assets(17)))
+    assert "too_many_elements" not in _codes(compiled)
+    assert compiled.feasible
+    assert len(compiled.stats) == 17
+
+
+def test_ea_assets_with_six_counted_elements_compile(tiny) -> None:
+    banks = [_bank(from_ch=40 + 8 * i, to_ch=40 + 8 * i + 32) for i in range(6)]
+    compiled = compile_scheme(tiny, _scheme(*banks, *_ea_assets(3)))
+    assert "too_many_elements" not in _codes(compiled)
+    assert len(compiled.stats) == 9
+
+
+def test_user_polylines_still_count_toward_element_limit(tiny) -> None:
+    banks = [_bank(from_ch=40 + 8 * i, to_ch=40 + 8 * i + 32) for i in range(6)]
+    user = _poly([(20.0, 20.0), (60.0, 20.0)], source="user")
+    compiled = compile_scheme(tiny, _scheme(*banks, user, *_ea_assets(3)))
+    diag = _diag(compiled, "too_many_elements")
+    assert diag.severity == "critical"
+    assert diag.value == 7
+    assert not compiled.feasible
+
+
 # ---------- warnings ----------
 
 
