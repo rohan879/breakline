@@ -1,0 +1,2317 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AreaInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "building_count": {
+          "title": "Building Count",
+          "type": "integer"
+        },
+        "property_count": {
+          "title": "Property Count",
+          "type": "integer"
+        },
+        "bank": {
+          "enum": [
+            "left",
+            "right"
+          ],
+          "title": "Bank",
+          "type": "string"
+        },
+        "chainage_m": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Chainage M",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "building_count",
+        "property_count",
+        "bank",
+        "chainage_m"
+      ],
+      "title": "AreaInfo",
+      "type": "object"
+    },
+    "ArmConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "arm_id": {
+          "enum": [
+            "ultrafast",
+            "standard",
+            "frontier",
+            "oneshot",
+            "random",
+            "nsga",
+            "hybrid",
+            "manual",
+            "ea",
+            "nothing",
+            "fixture"
+          ],
+          "title": "Arm Id",
+          "type": "string"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "enum": [
+                "fireworks",
+                "anthropic",
+                "none"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "proposer_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Proposer Model"
+        },
+        "feedback": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Feedback"
+        },
+        "escalation": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Escalation"
+        },
+        "max_session_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Session Usd"
+        },
+        "rounds": {
+          "default": 8,
+          "title": "Rounds",
+          "type": "integer"
+        },
+        "strategists": {
+          "default": 4,
+          "title": "Strategists",
+          "type": "integer"
+        },
+        "schemes_per_call": {
+          "default": 4,
+          "title": "Schemes Per Call",
+          "type": "integer"
+        },
+        "verify_top": {
+          "default": 4,
+          "title": "Verify Top",
+          "type": "integer"
+        },
+        "seed": {
+          "default": 0,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "arm_id"
+      ],
+      "title": "ArmConfig",
+      "type": "object"
+    },
+    "BankElement": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "wall",
+            "embankment",
+            "demountable"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "bank": {
+          "enum": [
+            "left",
+            "right"
+          ],
+          "title": "Bank",
+          "type": "string"
+        },
+        "setback_m": {
+          "title": "Setback M",
+          "type": "integer"
+        },
+        "from_ch_m": {
+          "title": "From Ch M",
+          "type": "number"
+        },
+        "to_ch_m": {
+          "title": "To Ch M",
+          "type": "number"
+        },
+        "crest_m_aod": {
+          "title": "Crest M Aod",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "bank",
+        "setback_m",
+        "from_ch_m",
+        "to_ch_m",
+        "crest_m_aod"
+      ],
+      "title": "BankElement",
+      "type": "object"
+    },
+    "BankInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "bank": {
+          "enum": [
+            "left",
+            "right"
+          ],
+          "title": "Bank",
+          "type": "string"
+        },
+        "length_m": {
+          "title": "Length M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "bank",
+        "length_m"
+      ],
+      "title": "BankInfo",
+      "type": "object"
+    },
+    "BankProfiles": {
+      "additionalProperties": false,
+      "properties": {
+        "step_m": {
+          "title": "Step M",
+          "type": "number"
+        },
+        "profiles": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "propertyNames": {
+            "enum": [
+              "left",
+              "right"
+            ]
+          },
+          "title": "Profiles",
+          "type": "object"
+        }
+      },
+      "required": [
+        "step_m",
+        "profiles"
+      ],
+      "title": "BankProfiles",
+      "type": "object"
+    },
+    "Brief": {
+      "additionalProperties": false,
+      "properties": {
+        "site_id": {
+          "title": "Site Id",
+          "type": "string"
+        },
+        "event_id": {
+          "title": "Event Id",
+          "type": "string"
+        },
+        "climate_uplift_pct": {
+          "default": 0.0,
+          "title": "Climate Uplift Pct",
+          "type": "number"
+        },
+        "budget_gbp": {
+          "title": "Budget Gbp",
+          "type": "number"
+        },
+        "priority_areas": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Priority Areas",
+          "type": "array"
+        },
+        "max_new_flooded_properties": {
+          "default": 0,
+          "title": "Max New Flooded Properties",
+          "type": "integer"
+        },
+        "max_downstream_rise_m": {
+          "default": 0.05,
+          "title": "Max Downstream Rise M",
+          "type": "number"
+        },
+        "notes": {
+          "default": "",
+          "title": "Notes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "site_id",
+        "event_id",
+        "budget_gbp"
+      ],
+      "title": "Brief",
+      "type": "object"
+    },
+    "BriefParseRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "site_id": {
+          "title": "Site Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "site_id",
+        "text"
+      ],
+      "title": "BriefParseRequest",
+      "type": "object"
+    },
+    "ClimateAllowance": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "uplift_pct": {
+          "title": "Uplift Pct",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "uplift_pct"
+      ],
+      "title": "ClimateAllowance",
+      "type": "object"
+    },
+    "DataIndex": {
+      "additionalProperties": false,
+      "properties": {
+        "sites": {
+          "items": {
+            "$ref": "#/$defs/SiteSummary"
+          },
+          "title": "Sites",
+          "type": "array"
+        },
+        "sessions": {
+          "items": {
+            "$ref": "#/$defs/SessionInfo"
+          },
+          "title": "Sessions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "sites",
+        "sessions"
+      ],
+      "title": "DataIndex",
+      "type": "object"
+    },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "bad_setback",
+            "bad_chainage",
+            "too_short",
+            "crest_too_low",
+            "crest_too_high",
+            "crosses_channel",
+            "crosses_building",
+            "open_end",
+            "too_many_elements",
+            "outside_domain",
+            "overtopped",
+            "outflanked",
+            "transfers_flooding",
+            "deeper_elsewhere",
+            "downstream_rise",
+            "over_budget",
+            "no_benefit",
+            "priority_unprotected",
+            "unstable_run",
+            "duplicate"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "warning",
+            "critical"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "compiler",
+            "impacts",
+            "engine",
+            "session"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "element_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Element Index"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "source",
+        "message"
+      ],
+      "title": "Diagnostic",
+      "type": "object"
+    },
+    "EdgeBoundary": {
+      "additionalProperties": false,
+      "properties": {
+        "edge": {
+          "enum": [
+            "N",
+            "S",
+            "E",
+            "W"
+          ],
+          "title": "Edge",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "title": "End",
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "inflow",
+            "stage",
+            "free"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "free_slope": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Free Slope"
+        }
+      },
+      "required": [
+        "edge",
+        "start",
+        "end",
+        "kind"
+      ],
+      "title": "EdgeBoundary",
+      "type": "object"
+    },
+    "ElementStats": {
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "title": "Index",
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "wall",
+            "embankment",
+            "demountable"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "length_m": {
+          "title": "Length M",
+          "type": "number"
+        },
+        "mean_height_m": {
+          "title": "Mean Height M",
+          "type": "number"
+        },
+        "max_height_m": {
+          "title": "Max Height M",
+          "type": "number"
+        },
+        "footprint_cells": {
+          "title": "Footprint Cells",
+          "type": "integer"
+        },
+        "line": {
+          "default": [],
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Line",
+          "type": "array"
+        }
+      },
+      "required": [
+        "index",
+        "kind",
+        "length_m",
+        "mean_height_m",
+        "max_height_m",
+        "footprint_cells"
+      ],
+      "title": "ElementStats",
+      "type": "object"
+    },
+    "Escalated": {
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "t": {
+          "title": "T",
+          "type": "number"
+        },
+        "type": {
+          "const": "escalated",
+          "default": "escalated",
+          "title": "Type",
+          "type": "string"
+        },
+        "round": {
+          "title": "Round",
+          "type": "integer"
+        },
+        "strategist": {
+          "title": "Strategist",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "t",
+        "round",
+        "strategist",
+        "reason",
+        "model"
+      ],
+      "title": "Escalated",
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "title": "Event Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "start_utc": {
+          "title": "Start Utc",
+          "type": "string"
+        },
+        "peak_utc": {
+          "title": "Peak Utc",
+          "type": "string"
+        },
+        "peak_inflow_m3s": {
+          "title": "Peak Inflow M3S",
+          "type": "number"
+        },
+        "series": {
+          "$ref": "#/$defs/EventSeries"
+        },
+        "screen_window": {
+          "$ref": "#/$defs/Window"
+        },
+        "full_window": {
+          "$ref": "#/$defs/Window"
+        },
+        "has_outline": {
+          "title": "Has Outline",
+          "type": "boolean"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "label",
+        "start_utc",
+        "peak_utc",
+        "peak_inflow_m3s",
+        "series",
+        "screen_window",
+        "full_window",
+        "has_outline",
+        "source"
+      ],
+      "title": "Event",
+      "type": "object"
+    },
+    "EventSeries": {
+      "additionalProperties": false,
+      "properties": {
+        "t_s": {
+          "items": {
+            "type": "number"
+          },
+          "title": "T S",
+          "type": "array"
+        },
+        "inflow_m3s": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Inflow M3S",
+          "type": "array"
+        },
+        "stage_ref_m": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Stage Ref M",
+          "type": "array"
+        },
+        "stage_down_m": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stage Down M"
+        }
+      },
+      "required": [
+        "t_s",
+        "inflow_m3s",
+        "stage_ref_m"
+      ],
+      "title": "EventSeries",
+      "type": "object"
+    },
+    "FrameHeader": {
+      "additionalProperties": false,
+      "properties": {
+        "rows": {
+          "title": "Rows",
+          "type": "integer"
+        },
+        "cols": {
+          "title": "Cols",
+          "type": "integer"
+        },
+        "dx": {
+          "title": "Dx",
+          "type": "number"
+        },
+        "x0": {
+          "title": "X0",
+          "type": "number"
+        },
+        "y_top": {
+          "title": "Y Top",
+          "type": "number"
+        },
+        "n_frames": {
+          "title": "N Frames",
+          "type": "integer"
+        },
+        "frame_times_s": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Frame Times S",
+          "type": "array"
+        },
+        "depth_step_m": {
+          "default": 0.05,
+          "title": "Depth Step M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "rows",
+        "cols",
+        "dx",
+        "x0",
+        "y_top",
+        "n_frames",
+        "frame_times_s"
+      ],
+      "title": "FrameHeader",
+      "type": "object"
+    },
+    "GaugeInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "station_id": {
+          "title": "Station Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "xy": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Xy",
+          "type": "array"
+        },
+        "level_datum_m_aod": {
+          "title": "Level Datum M Aod",
+          "type": "number"
+        }
+      },
+      "required": [
+        "station_id",
+        "name",
+        "xy",
+        "level_datum_m_aod"
+      ],
+      "title": "GaugeInfo",
+      "type": "object"
+    },
+    "GridSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "rows": {
+          "title": "Rows",
+          "type": "integer"
+        },
+        "cols": {
+          "title": "Cols",
+          "type": "integer"
+        },
+        "dx": {
+          "title": "Dx",
+          "type": "number"
+        },
+        "x0": {
+          "title": "X0",
+          "type": "number"
+        },
+        "y_top": {
+          "title": "Y Top",
+          "type": "number"
+        },
+        "crs": {
+          "const": "EPSG:27700",
+          "default": "EPSG:27700",
+          "title": "Crs",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rows",
+        "cols",
+        "dx",
+        "x0",
+        "y_top"
+      ],
+      "title": "GridSpec",
+      "type": "object"
+    },
+    "Health": {
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "engine": {
+          "title": "Engine",
+          "type": "boolean"
+        },
+        "proposer_model": {
+          "title": "Proposer Model",
+          "type": "string"
+        },
+        "fireworks": {
+          "title": "Fireworks",
+          "type": "boolean"
+        },
+        "anthropic": {
+          "title": "Anthropic",
+          "type": "boolean"
+        },
+        "nexus": {
+          "title": "Nexus",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok",
+        "engine",
+        "proposer_model",
+        "fireworks",
+        "anthropic",
+        "nexus"
+      ],
+      "title": "Health",
+      "type": "object"
+    },
+    "LlmCall": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "enum": [
+            "fireworks",
+            "anthropic",
+            "nexus"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "model_requested": {
+          "title": "Model Requested",
+          "type": "string"
+        },
+        "model_served": {
+          "title": "Model Served",
+          "type": "string"
+        },
+        "latency_s": {
+          "title": "Latency S",
+          "type": "number"
+        },
+        "ttft_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ttft S"
+        },
+        "tokens_in": {
+          "title": "Tokens In",
+          "type": "integer"
+        },
+        "tokens_cached": {
+          "default": 0,
+          "title": "Tokens Cached",
+          "type": "integer"
+        },
+        "tokens_out": {
+          "title": "Tokens Out",
+          "type": "integer"
+        },
+        "cost_usd": {
+          "title": "Cost Usd",
+          "type": "number"
+        },
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        }
+      },
+      "required": [
+        "provider",
+        "model_requested",
+        "model_served",
+        "latency_s",
+        "tokens_in",
+        "tokens_out",
+        "cost_usd",
+        "ok"
+      ],
+      "title": "LlmCall",
+      "type": "object"
+    },
+    "PolylineElement": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "wall",
+            "embankment",
+            "demountable"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "coords": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "minItems": 2,
+          "title": "Coords",
+          "type": "array"
+        },
+        "crest_m_aod": {
+          "title": "Crest M Aod",
+          "type": "number"
+        },
+        "source": {
+          "enum": [
+            "ea_asset",
+            "user",
+            "baseline"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        }
+      },
+      "required": [
+        "kind",
+        "coords",
+        "crest_m_aod",
+        "source"
+      ],
+      "title": "PolylineElement",
+      "type": "object"
+    },
+    "ProposalsReceived": {
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "t": {
+          "title": "T",
+          "type": "number"
+        },
+        "type": {
+          "const": "proposals.received",
+          "default": "proposals.received",
+          "title": "Type",
+          "type": "string"
+        },
+        "round": {
+          "title": "Round",
+          "type": "integer"
+        },
+        "strategist": {
+          "title": "Strategist",
+          "type": "string"
+        },
+        "call": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LlmCall"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schemes": {
+          "items": {
+            "$ref": "#/$defs/Scheme"
+          },
+          "title": "Schemes",
+          "type": "array"
+        },
+        "parse_errors": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Parse Errors",
+          "type": "array"
+        }
+      },
+      "required": [
+        "seq",
+        "t",
+        "round",
+        "strategist",
+        "call",
+        "schemes"
+      ],
+      "title": "ProposalsReceived",
+      "type": "object"
+    },
+    "ProposedElement": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "wall",
+            "embankment",
+            "demountable"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "bank": {
+          "enum": [
+            "left",
+            "right"
+          ],
+          "title": "Bank",
+          "type": "string"
+        },
+        "setback_m": {
+          "title": "Setback M",
+          "type": "integer"
+        },
+        "from_ch_m": {
+          "title": "From Ch M",
+          "type": "number"
+        },
+        "to_ch_m": {
+          "title": "To Ch M",
+          "type": "number"
+        },
+        "crest_m_aod": {
+          "title": "Crest M Aod",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "bank",
+        "setback_m",
+        "from_ch_m",
+        "to_ch_m",
+        "crest_m_aod"
+      ],
+      "title": "ProposedElement",
+      "type": "object"
+    },
+    "ProposedScheme": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "maxLength": 60,
+          "title": "Label",
+          "type": "string"
+        },
+        "elements": {
+          "items": {
+            "$ref": "#/$defs/ProposedElement"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "title": "Elements",
+          "type": "array"
+        },
+        "rationale": {
+          "maxLength": 300,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "elements",
+        "rationale"
+      ],
+      "title": "ProposedScheme",
+      "type": "object"
+    },
+    "ProposerOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "schemes": {
+          "items": {
+            "$ref": "#/$defs/ProposedScheme"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Schemes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schemes"
+      ],
+      "title": "ProposerOutput",
+      "type": "object"
+    },
+    "RatingCurve": {
+      "additionalProperties": false,
+      "properties": {
+        "z0": {
+          "title": "Z0",
+          "type": "number"
+        },
+        "a": {
+          "title": "A",
+          "type": "number"
+        },
+        "b": {
+          "title": "B",
+          "type": "number"
+        }
+      },
+      "required": [
+        "z0",
+        "a",
+        "b"
+      ],
+      "title": "RatingCurve",
+      "type": "object"
+    },
+    "RoundCompleted": {
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "t": {
+          "title": "T",
+          "type": "number"
+        },
+        "type": {
+          "const": "round.completed",
+          "default": "round.completed",
+          "title": "Type",
+          "type": "string"
+        },
+        "round": {
+          "title": "Round",
+          "type": "integer"
+        },
+        "best_run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Best Run Id"
+        },
+        "best_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Best Score"
+        },
+        "round_llm_s": {
+          "title": "Round Llm S",
+          "type": "number"
+        },
+        "round_sim_s": {
+          "title": "Round Sim S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "seq",
+        "t",
+        "round",
+        "best_run_id",
+        "best_score",
+        "round_llm_s",
+        "round_sim_s"
+      ],
+      "title": "RoundCompleted",
+      "type": "object"
+    },
+    "RoundStarted": {
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "t": {
+          "title": "T",
+          "type": "number"
+        },
+        "type": {
+          "const": "round.started",
+          "default": "round.started",
+          "title": "Type",
+          "type": "string"
+        },
+        "round": {
+          "title": "Round",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seq",
+        "t",
+        "round"
+      ],
+      "title": "RoundStarted",
+      "type": "object"
+    },
+    "RunCompleted": {
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "t": {
+          "title": "T",
+          "type": "number"
+        },
+        "type": {
+          "const": "run.completed",
+          "default": "run.completed",
+          "title": "Type",
+          "type": "string"
+        },
+        "round": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Round"
+        },
+        "record": {
+          "$ref": "#/$defs/RunRecord"
+        }
+      },
+      "required": [
+        "seq",
+        "t",
+        "round",
+        "record"
+      ],
+      "title": "RunCompleted",
+      "type": "object"
+    },
+    "RunMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "properties_affected": {
+          "title": "Properties Affected",
+          "type": "integer"
+        },
+        "properties_flooded": {
+          "title": "Properties Flooded",
+          "type": "integer"
+        },
+        "properties_protected": {
+          "title": "Properties Protected",
+          "type": "integer"
+        },
+        "priority_protected": {
+          "title": "Priority Protected",
+          "type": "integer"
+        },
+        "properties_newly_flooded": {
+          "title": "Properties Newly Flooded",
+          "type": "integer"
+        },
+        "newly_wet_area_m2": {
+          "title": "Newly Wet Area M2",
+          "type": "number"
+        },
+        "deeper_area_m2": {
+          "title": "Deeper Area M2",
+          "type": "number"
+        },
+        "downstream_stage_change_m": {
+          "title": "Downstream Stage Change M",
+          "type": "number"
+        },
+        "cost_gbp": {
+          "title": "Cost Gbp",
+          "type": "number"
+        },
+        "damage_gbp": {
+          "title": "Damage Gbp",
+          "type": "number"
+        },
+        "damage_avoided_gbp": {
+          "title": "Damage Avoided Gbp",
+          "type": "number"
+        },
+        "benefit_cost_ratio": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Benefit Cost Ratio"
+        },
+        "within_budget": {
+          "title": "Within Budget",
+          "type": "boolean"
+        },
+        "feasible": {
+          "title": "Feasible",
+          "type": "boolean"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        },
+        "mass_error_pct": {
+          "title": "Mass Error Pct",
+          "type": "number"
+        },
+        "csi": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Csi"
+        }
+      },
+      "required": [
+        "properties_affected",
+        "properties_flooded",
+        "properties_protected",
+        "priority_protected",
+        "properties_newly_flooded",
+        "newly_wet_area_m2",
+        "deeper_area_m2",
+        "downstream_stage_change_m",
+        "cost_gbp",
+        "damage_gbp",
+        "damage_avoided_gbp",
+        "benefit_cost_ratio",
+        "within_budget",
+        "feasible",
+        "score",
+        "mass_error_pct"
+      ],
+      "title": "RunMetrics",
+      "type": "object"
+    },
+    "RunRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "scheme": {
+          "$ref": "#/$defs/Scheme"
+        },
+        "event_id": {
+          "title": "Event Id",
+          "type": "string"
+        },
+        "window": {
+          "enum": [
+            "screen",
+            "full"
+          ],
+          "title": "Window",
+          "type": "string"
+        },
+        "climate_uplift_pct": {
+          "default": 0.0,
+          "title": "Climate Uplift Pct",
+          "type": "number"
+        },
+        "simulated": {
+          "title": "Simulated",
+          "type": "boolean"
+        },
+        "metrics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "element_stats": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ElementStats"
+          },
+          "title": "Element Stats",
+          "type": "array"
+        },
+        "diagnostics": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "title": "Diagnostics",
+          "type": "array"
+        },
+        "frames_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frames File"
+        },
+        "sim_wall_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sim Wall S"
+        }
+      },
+      "required": [
+        "run_id",
+        "scheme",
+        "event_id",
+        "window",
+        "simulated",
+        "metrics"
+      ],
+      "title": "RunRecord",
+      "type": "object"
+    },
+    "RunRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "site_id": {
+          "title": "Site Id",
+          "type": "string"
+        },
+        "event_id": {
+          "title": "Event Id",
+          "type": "string"
+        },
+        "window": {
+          "default": "screen",
+          "enum": [
+            "screen",
+            "full"
+          ],
+          "title": "Window",
+          "type": "string"
+        },
+        "climate_uplift_pct": {
+          "default": 0.0,
+          "title": "Climate Uplift Pct",
+          "type": "number"
+        },
+        "scheme": {
+          "$ref": "#/$defs/Scheme"
+        },
+        "brief": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Brief"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "site_id",
+        "event_id",
+        "scheme"
+      ],
+      "title": "RunRequest",
+      "type": "object"
+    },
+    "Scheme": {
+      "additionalProperties": false,
+      "properties": {
+        "scheme_id": {
+          "title": "Scheme Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "bank_elements": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/BankElement"
+          },
+          "title": "Bank Elements",
+          "type": "array"
+        },
+        "polyline_elements": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PolylineElement"
+          },
+          "title": "Polyline Elements",
+          "type": "array"
+        },
+        "rationale": {
+          "default": "",
+          "title": "Rationale",
+          "type": "string"
+        },
+        "origin": {
+          "$ref": "#/$defs/SchemeOrigin"
+        }
+      },
+      "required": [
+        "scheme_id",
+        "label",
+        "origin"
+      ],
+      "title": "Scheme",
+      "type": "object"
+    },
+    "SchemeOrigin": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "ai",
+            "random",
+            "nsga",
+            "reference",
+            "user",
+            "baseline"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "strategist": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Strategist"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "round": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Round"
+        },
+        "parent_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Parent Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "SchemeOrigin",
+      "type": "object"
+    },
+    "SessionCompleted": {
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "t": {
+          "title": "T",
+          "type": "number"
+        },
+        "type": {
+          "const": "session.completed",
+          "default": "session.completed",
+          "title": "Type",
+          "type": "string"
+        },
+        "shortlist": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Shortlist",
+          "type": "array"
+        },
+        "totals": {
+          "$ref": "#/$defs/SessionTotals"
+        },
+        "memo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Memo"
+        },
+        "cancelled": {
+          "default": false,
+          "title": "Cancelled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "seq",
+        "t",
+        "shortlist",
+        "totals"
+      ],
+      "title": "SessionCompleted",
+      "type": "object"
+    },
+    "SessionFailed": {
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "t": {
+          "title": "T",
+          "type": "number"
+        },
+        "type": {
+          "const": "session.failed",
+          "default": "session.failed",
+          "title": "Type",
+          "type": "string"
+        },
+        "error": {
+          "title": "Error",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "t",
+        "error"
+      ],
+      "title": "SessionFailed",
+      "type": "object"
+    },
+    "SessionInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        },
+        "created_utc": {
+          "title": "Created Utc",
+          "type": "string"
+        },
+        "site_id": {
+          "title": "Site Id",
+          "type": "string"
+        },
+        "brief": {
+          "$ref": "#/$defs/Brief"
+        },
+        "arm": {
+          "$ref": "#/$defs/ArmConfig"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "completed",
+            "failed",
+            "cancelled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "created_utc",
+        "site_id",
+        "brief",
+        "arm",
+        "status"
+      ],
+      "title": "SessionInfo",
+      "type": "object"
+    },
+    "SessionRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "brief": {
+          "$ref": "#/$defs/Brief"
+        },
+        "arm": {
+          "$ref": "#/$defs/ArmConfig"
+        },
+        "title": {
+          "default": "",
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "brief",
+        "arm"
+      ],
+      "title": "SessionRequest",
+      "type": "object"
+    },
+    "SessionStarted": {
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "t": {
+          "title": "T",
+          "type": "number"
+        },
+        "type": {
+          "const": "session.started",
+          "default": "session.started",
+          "title": "Type",
+          "type": "string"
+        },
+        "session": {
+          "$ref": "#/$defs/SessionInfo"
+        }
+      },
+      "required": [
+        "seq",
+        "t",
+        "session"
+      ],
+      "title": "SessionStarted",
+      "type": "object"
+    },
+    "SessionTotals": {
+      "additionalProperties": false,
+      "properties": {
+        "runs": {
+          "title": "Runs",
+          "type": "integer"
+        },
+        "rounds": {
+          "title": "Rounds",
+          "type": "integer"
+        },
+        "llm_calls": {
+          "title": "Llm Calls",
+          "type": "integer"
+        },
+        "llm_s": {
+          "title": "Llm S",
+          "type": "number"
+        },
+        "sim_s": {
+          "title": "Sim S",
+          "type": "number"
+        },
+        "tokens_in": {
+          "title": "Tokens In",
+          "type": "integer"
+        },
+        "tokens_out": {
+          "title": "Tokens Out",
+          "type": "integer"
+        },
+        "cost_usd": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Cost Usd",
+          "type": "object"
+        }
+      },
+      "required": [
+        "runs",
+        "rounds",
+        "llm_calls",
+        "llm_s",
+        "sim_s",
+        "tokens_in",
+        "tokens_out",
+        "cost_usd"
+      ],
+      "title": "SessionTotals",
+      "type": "object"
+    },
+    "SiteManifest": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "site_id": {
+          "title": "Site Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "river": {
+          "title": "River",
+          "type": "string"
+        },
+        "grid": {
+          "$ref": "#/$defs/GridSpec"
+        },
+        "render_grid": {
+          "$ref": "#/$defs/GridSpec"
+        },
+        "boundaries": {
+          "items": {
+            "$ref": "#/$defs/EdgeBoundary"
+          },
+          "title": "Boundaries",
+          "type": "array"
+        },
+        "manning_n": {
+          "title": "Manning N",
+          "type": "number"
+        },
+        "bed_depth_m": {
+          "title": "Bed Depth M",
+          "type": "number"
+        },
+        "initial_slope": {
+          "title": "Initial Slope",
+          "type": "number"
+        },
+        "active_max_z": {
+          "title": "Active Max Z",
+          "type": "number"
+        },
+        "max_depth_m": {
+          "title": "Max Depth M",
+          "type": "number"
+        },
+        "dt_s": {
+          "title": "Dt S",
+          "type": "number"
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RatingCurve"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gauge": {
+          "$ref": "#/$defs/GaugeInfo"
+        },
+        "climate_allowances": {
+          "items": {
+            "$ref": "#/$defs/ClimateAllowance"
+          },
+          "title": "Climate Allowances",
+          "type": "array"
+        },
+        "banks": {
+          "items": {
+            "$ref": "#/$defs/BankInfo"
+          },
+          "title": "Banks",
+          "type": "array"
+        },
+        "setbacks_m": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Setbacks M",
+          "type": "array"
+        },
+        "areas": {
+          "items": {
+            "$ref": "#/$defs/AreaInfo"
+          },
+          "title": "Areas",
+          "type": "array"
+        },
+        "events": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Events",
+          "type": "array"
+        },
+        "validation_events": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Validation Events",
+          "type": "array"
+        },
+        "default_event": {
+          "title": "Default Event",
+          "type": "string"
+        },
+        "building_count": {
+          "title": "Building Count",
+          "type": "integer"
+        },
+        "property_count": {
+          "title": "Property Count",
+          "type": "integer"
+        },
+        "attribution": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Attribution",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "built_utc": {
+          "title": "Built Utc",
+          "type": "string"
+        }
+      },
+      "required": [
+        "site_id",
+        "name",
+        "river",
+        "grid",
+        "render_grid",
+        "boundaries",
+        "manning_n",
+        "bed_depth_m",
+        "initial_slope",
+        "active_max_z",
+        "max_depth_m",
+        "dt_s",
+        "rating",
+        "gauge",
+        "climate_allowances",
+        "banks",
+        "setbacks_m",
+        "areas",
+        "events",
+        "validation_events",
+        "default_event",
+        "building_count",
+        "property_count",
+        "attribution",
+        "limitations",
+        "built_utc"
+      ],
+      "title": "SiteManifest",
+      "type": "object"
+    },
+    "SiteSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "site_id": {
+          "title": "Site Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "river": {
+          "title": "River",
+          "type": "string"
+        },
+        "validated": {
+          "title": "Validated",
+          "type": "boolean"
+        },
+        "csi": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Csi"
+        }
+      },
+      "required": [
+        "site_id",
+        "name",
+        "river",
+        "validated",
+        "csi"
+      ],
+      "title": "SiteSummary",
+      "type": "object"
+    },
+    "VerificationStarted": {
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "t": {
+          "title": "T",
+          "type": "number"
+        },
+        "type": {
+          "const": "verification.started",
+          "default": "verification.started",
+          "title": "Type",
+          "type": "string"
+        },
+        "run_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Run Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "seq",
+        "t",
+        "run_ids"
+      ],
+      "title": "VerificationStarted",
+      "type": "object"
+    },
+    "Window": {
+      "additionalProperties": false,
+      "properties": {
+        "start_s": {
+          "title": "Start S",
+          "type": "number"
+        },
+        "end_s": {
+          "title": "End S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start_s",
+        "end_s"
+      ],
+      "title": "Window",
+      "type": "object"
+    },
+    "SessionEvent": {
+      "discriminator": {
+        "mapping": {
+          "escalated": "#/$defs/Escalated",
+          "proposals.received": "#/$defs/ProposalsReceived",
+          "round.completed": "#/$defs/RoundCompleted",
+          "round.started": "#/$defs/RoundStarted",
+          "run.completed": "#/$defs/RunCompleted",
+          "session.completed": "#/$defs/SessionCompleted",
+          "session.failed": "#/$defs/SessionFailed",
+          "session.started": "#/$defs/SessionStarted",
+          "verification.started": "#/$defs/VerificationStarted"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SessionStarted"
+        },
+        {
+          "$ref": "#/$defs/RoundStarted"
+        },
+        {
+          "$ref": "#/$defs/ProposalsReceived"
+        },
+        {
+          "$ref": "#/$defs/RunCompleted"
+        },
+        {
+          "$ref": "#/$defs/RoundCompleted"
+        },
+        {
+          "$ref": "#/$defs/Escalated"
+        },
+        {
+          "$ref": "#/$defs/VerificationStarted"
+        },
+        {
+          "$ref": "#/$defs/SessionCompleted"
+        },
+        {
+          "$ref": "#/$defs/SessionFailed"
+        }
+      ]
+    }
+  }
+}
