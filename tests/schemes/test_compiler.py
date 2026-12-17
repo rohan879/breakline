@@ -417,6 +417,50 @@ def test_user_polylines_still_count_toward_element_limit(tiny) -> None:
     assert not compiled.feasible
 
 
+def test_ea_asset_outside_domain_is_warning_and_keeps_in_grid_cells(tiny) -> None:
+    # ENGINE §6 step 11: as-built EA assets keep the EA baseline feasible. The
+    # grid ends at x = 480 m; the off-grid part is dropped by rasterising.
+    line = [(400.0, 100.0), (560.0, 100.0)]
+    compiled = compile_scheme(tiny, _scheme(_poly(line, source="ea_asset")))
+    diag = _diag(compiled, "outside_domain")
+    assert diag.severity == "warning"
+    assert compiled.feasible
+    [stats] = compiled.stats
+    assert stats.length_m == pytest.approx(160.0)
+    assert stats.footprint_cells > 0
+    cols = compiled.element_cells[0] % tiny.manifest.grid.cols
+    assert cols.min() >= 400 // 8
+
+
+def test_ea_asset_wholly_off_grid_is_warning_with_no_cells(tiny) -> None:
+    line = [(600.0, 100.0), (700.0, 100.0)]
+    compiled = compile_scheme(tiny, _scheme(_poly(line, source="ea_asset")))
+    assert _diag(compiled, "outside_domain").severity == "warning"
+    assert compiled.feasible
+    [stats] = compiled.stats
+    assert stats.footprint_cells == 0
+    assert stats.length_m == pytest.approx(100.0)
+
+
+def test_ea_asset_crossing_channel_is_warning_and_channel_cells_removed(tiny) -> None:
+    # Cols 22-31 at y = 160 m; channel cols 27-31 are half of them.
+    line = [(180.0, 160.0), (250.0, 160.0)]
+    compiled = compile_scheme(tiny, _scheme(_poly(line, crest=19.5, source="ea_asset")))
+    diag = _diag(compiled, "crosses_channel")
+    assert diag.severity == "warning"
+    assert diag.value > 0.2
+    assert compiled.feasible
+    assert compiled.footprint.any()
+    assert not (compiled.footprint & tiny.channel).any()
+
+
+def test_user_polyline_crossing_channel_stays_critical(tiny) -> None:
+    line = [(180.0, 160.0), (250.0, 160.0)]
+    compiled = compile_scheme(tiny, _scheme(_poly(line, crest=19.5, source="user")))
+    assert _diag(compiled, "crosses_channel").severity == "critical"
+    assert not compiled.feasible
+
+
 # ---------- warnings ----------
 
 

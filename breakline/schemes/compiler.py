@@ -203,6 +203,9 @@ def compile_scheme(site: SitePack, scheme: Scheme) -> CompiledScheme:
 
     for index, element in enumerate(elements):
         is_bank = isinstance(element, BankElement)
+        # As-built EA assets are ground truth: diagnostics that would make the EA
+        # baseline infeasible are warnings for them (ENGINE §6 step 11).
+        is_ea = isinstance(element, PolylineElement) and element.source == "ea_asset"
         if is_bank:
             assert isinstance(element, BankElement)
             bank = element.bank
@@ -306,13 +309,14 @@ def compile_scheme(site: SitePack, scheme: Scheme) -> CompiledScheme:
             if bad_vertex is not None:
                 add(
                     "outside_domain",
-                    "critical",
+                    "warning" if is_ea else "critical",
                     index,
                     f"Vertex ({bad_vertex[0]:.0f}, {bad_vertex[1]:.0f}) m "
                     "lies outside the grid",
                     location=(float(bad_vertex[0]), float(bad_vertex[1])),
                 )
-                continue
+                if not is_ea:
+                    continue
 
             crest_code = _invalid_crest_code(element.crest_m_aod)
             if crest_code is not None:
@@ -376,18 +380,19 @@ def compile_scheme(site: SitePack, scheme: Scheme) -> CompiledScheme:
             # A line lying on the east/south grid boundary covers no cells.
             add(
                 "outside_domain",
-                "critical",
+                "warning" if is_ea else "critical",
                 index,
                 f"Element covers no grid cells at {loc_text}",
                 location=mid,
             )
-            continue
+            if not is_ea:
+                continue
         channel_in_raw = int((raw_mask & site.channel).sum())
         channel_fraction = channel_in_raw / raw_total if raw_total else 0.0
         if channel_fraction > MAX_CHANNEL_FRACTION + 1e-12:
             add(
                 "crosses_channel",
-                "critical",
+                "warning" if is_ea else "critical",
                 index,
                 f"Crosses channel: {channel_in_raw} of {raw_total} cells "
                 f"({channel_fraction:.0%}) at {loc_text}",
@@ -405,9 +410,9 @@ def compile_scheme(site: SitePack, scheme: Scheme) -> CompiledScheme:
         overlap_cells = [int(c) for c in flat_cells if int(c) in building_map]
         building_count = len({b for c in overlap_cells for b in building_map[c]})
         if building_count:
-            severity = "critical" if len(overlap_cells) >= 2 else "warning"
-            if isinstance(element, PolylineElement) and element.source == "ea_asset":
-                severity = "warning"
+            severity = (
+                "critical" if len(overlap_cells) >= 2 and not is_ea else "warning"
+            )
             overlap_arr = np.array(overlap_cells, dtype=np.int64)
             location = _cell_centroid(overlap_arr, grid)
             noun = "building" if building_count == 1 else "buildings"
@@ -429,12 +434,7 @@ def compile_scheme(site: SitePack, scheme: Scheme) -> CompiledScheme:
             p5_g = float(np.percentile(g_main, 5))
             margin = element.crest_m_aod - median_g
             if margin < MIN_CREST_ABOVE_MEDIAN_M - EPS:
-                severity = "critical"
-                if (
-                    isinstance(element, PolylineElement)
-                    and element.source == "ea_asset"
-                ):
-                    severity = "warning"
+                severity = "warning" if is_ea else "critical"
                 if margin >= 0:
                     relation = f"only {_fmt_m(margin)} m above ground"
                 else:
@@ -450,12 +450,7 @@ def compile_scheme(site: SitePack, scheme: Scheme) -> CompiledScheme:
                 )
             height_above_ground = element.crest_m_aod - p5_g
             if height_above_ground > MAX_HEIGHT_M[element.kind] + EPS:
-                severity = "critical"
-                if (
-                    isinstance(element, PolylineElement)
-                    and element.source == "ea_asset"
-                ):
-                    severity = "warning"
+                severity = "warning" if is_ea else "critical"
                 add(
                     "crest_too_high",
                     severity,
