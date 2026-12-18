@@ -890,7 +890,7 @@ async def test_concurrent_fireworks_requests_cannot_exceed_session_cap(
     assert guard.session_spend("s1") == pytest.approx(actual)
     assert guard.session_reserved("s1") == 0.0
     ledger = json.loads((tmp_path / "spend.json").read_text(encoding="utf-8"))
-    assert ledger["2026-12-17"]["fireworks"] == pytest.approx(actual)
+    assert ledger[budget.utc_today()]["fireworks"] == pytest.approx(actual)
 
 
 @pytest.mark.asyncio
@@ -934,7 +934,7 @@ async def test_concurrent_fireworks_requests_cannot_exceed_daily_cap(
     assert len(requests) == 1
     actual = (100 * 0.375 + 900 * 1.50) / 1_000_000
     ledger = json.loads((tmp_path / "spend.json").read_text(encoding="utf-8"))
-    assert ledger["2026-12-17"]["fireworks"] == pytest.approx(actual)
+    assert ledger[budget.utc_today()]["fireworks"] == pytest.approx(actual)
 
 
 @pytest.mark.asyncio
@@ -1018,7 +1018,7 @@ async def test_cancelled_request_releases_reservation(tmp_path, monkeypatch) -> 
     assert guard.session_reserved("s1") == 0.0
     assert guard.session_spend("s1") == 0.0
     ledger = json.loads((tmp_path / "spend.json").read_text(encoding="utf-8"))
-    assert ledger["2026-12-17"]["fireworks"] == pytest.approx(0.0)
+    assert ledger[budget.utc_today()]["fireworks"] == pytest.approx(0.0)
 
 
 @pytest.mark.asyncio
@@ -1059,7 +1059,7 @@ async def test_validation_retry_reconciles_each_attempt(tmp_path, monkeypatch) -
     assert guard.session_spend("s1") == pytest.approx(first + second)
     assert guard.session_reserved("s1") == 0.0
     ledger = json.loads((tmp_path / "spend.json").read_text(encoding="utf-8"))
-    assert ledger["2026-12-17"]["fireworks"] == pytest.approx(first + second)
+    assert ledger[budget.utc_today()]["fireworks"] == pytest.approx(first + second)
 
 
 @pytest.mark.asyncio
@@ -1108,7 +1108,7 @@ async def test_fallback_releases_failed_model_reservation(
     assert guard.session_spend("s1") == pytest.approx(actual)
     assert guard.session_reserved("s1") == 0.0
     ledger = json.loads((tmp_path / "spend.json").read_text(encoding="utf-8"))
-    assert ledger["2026-12-17"]["fireworks"] == pytest.approx(actual)
+    assert ledger[budget.utc_today()]["fireworks"] == pytest.approx(actual)
 
 
 @pytest.mark.asyncio
@@ -1160,7 +1160,7 @@ async def test_fireworks_missing_usage_is_failure_and_charges_estimate(
     assert guard.session_spend("s1") == pytest.approx(expected_estimate)
     assert guard.session_reserved("s1") == 0.0
     ledger = json.loads((tmp_path / "spend.json").read_text(encoding="utf-8"))
-    assert ledger["2026-12-17"]["fireworks"] == pytest.approx(expected_estimate)
+    assert ledger[budget.utc_today()]["fireworks"] == pytest.approx(expected_estimate)
 
 
 @pytest.mark.asyncio
@@ -1347,7 +1347,7 @@ async def test_fireworks_missing_usage_with_truncation_or_refusal_is_terminal(
     assert guard.session_spend("s1") == pytest.approx(estimate)
     assert guard.session_reserved("s1") == 0.0
     ledger = json.loads((tmp_path / "spend.json").read_text(encoding="utf-8"))
-    assert ledger["2026-12-17"]["fireworks"] == pytest.approx(estimate)
+    assert ledger[budget.utc_today()]["fireworks"] == pytest.approx(estimate)
 
 
 @pytest.mark.asyncio
@@ -1381,7 +1381,9 @@ async def test_anthropic_schema_error_does_not_leak_a_reservation(
     ledger_path = tmp_path / "spend.json"
     if ledger_path.exists():
         ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
-        assert ledger.get("2026-12-17", {}).get("anthropic", 0.0) == pytest.approx(0.0)
+        assert ledger.get(budget.utc_today(), {}).get(
+            "anthropic", 0.0
+        ) == pytest.approx(0.0)
 
     # The full session cap is still available afterwards.
     patch_anthropic(
