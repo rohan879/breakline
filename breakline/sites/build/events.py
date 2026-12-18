@@ -92,7 +92,7 @@ def _interpolate(
         raise ValueError(f"{name}: duplicate timestamps")
     fs, fe = full_start.timestamp(), full_end.timestamp()
     for i in range(len(times) - 1):
-        if times[i + 1] - times[i] > MAX_GAP_S and times[i] <= fe and times[i + 1] >= fs:
+        if times[i + 1] - times[i] > MAX_GAP_S and times[i] < fe and times[i + 1] >= fs:
             gap_start = datetime.fromtimestamp(times[i], UTC)
             gap_end = datetime.fromtimestamp(times[i + 1], UTC)
             raise ValueError(
@@ -151,7 +151,8 @@ def assemble_event(
     full_start_s = SERIES_LEAD_H * 3600.0
     full_end_s = (FULL_BEFORE_H + SERIES_LEAD_H + FULL_AFTER_H) * 3600.0
 
-    peak_value = float(np.max(inflow))
+    # peak_utc is a series step (start_utc + 37 h), so this is the flow at it.
+    peak_value = inflow[int(round((peak - start_utc).total_seconds() / STEP_S))]
     return Event(
         event_id=event_id,
         label=label,

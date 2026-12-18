@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -262,6 +263,83 @@ def test_bank_profiles_sample_pre_bed_lowering_dem() -> None:
         assert checked >= 20  # the series is real data, not all-null
 
 
+def test_bank_profiles_follow_compiler_points() -> None:
+    """SITES §4.5 / ENGINE §6 step 3: the point at chainage ``ch`` and setback
+    ``s`` is the start of ``offset(substring(bank, ch, ...), s)``, the point the
+    compiler uses for an element starting at ``ch``; chainage is measured along
+    the bank, not along the offset curve."""
+    from breakline.schemes.geometry import offset_landward
+    from breakline.sites.build.profiles import sample_ground
+
+    pack = load_path(PACK)
+    manifest = pack.manifest
+    step = pack.profiles.step_m
+    dem_pre = pack.dem.astype(np.float64) + manifest.bed_depth_m * pack.channel
+    checked = 0
+    for info in manifest.banks:
+        line = pack.banks[info.bank]
+        for setback in manifest.setbacks_m:
+            values = pack.profiles.profiles[info.bank][str(setback)]
+            for index, value in enumerate(values):
+                chainage = step * index
+                segment = substring(line, chainage, min(chainage + step, line.length))
+                x, y = offset_landward(segment, info.bank, setback).coords[0]
+                expected = sample_ground(dem_pre, pack.channel, manifest.grid, x, y)
+                if expected is None:
+                    assert value is None, (info.bank, setback, chainage)
+                    continue
+                assert value == pytest.approx(expected, abs=2e-3), (
+                    info.bank,
+                    setback,
+                    chainage,
+                )
+                checked += 1
+    assert checked >= 400
+
+    # Cross-review value: left bank, ch 1,425 m, setback 96 m. The ground at the
+    # compiler's point is 23.120 m; the first pack stored 24.291 m, sampled
+    # about 75 m downstream along the offset curve.
+    assert pack.profiles.profiles["left"]["96"][57] == pytest.approx(23.120, abs=1e-3)
+
+
+def test_committed_building_cells_rasterise_each_footprint() -> None:
+    """SITES §4.6: each footprint is rasterised on its own (all_touched), so a
+    cell touched by two buildings belongs to both; channel cells are dropped and
+    a building with no cell left gets one nearest non-channel cell."""
+    from rasterio.features import rasterize
+    from rasterio.transform import from_origin
+
+    pack = load_path(PACK)
+    grid = pack.manifest.grid
+    transform = from_origin(grid.x0, grid.y_top, grid.dx, grid.dx)
+    channel = pack.channel.ravel()
+    cells = pack.building_cells
+    shared = np.zeros(grid.rows * grid.cols, dtype=np.int32)
+    for index, footprint in enumerate(pack.building_geometries):
+        own = rasterize(
+            [(footprint, 1)],
+            out_shape=(grid.rows, grid.cols),
+            transform=transform,
+            fill=0,
+            all_touched=True,
+            dtype="uint8",
+        ).ravel()
+        expected = np.flatnonzero(own & ~channel)
+        stored = cells.bld_cells[cells.bld_ptr[index] : cells.bld_ptr[index + 1]]
+        if len(expected):
+            assert stored.tolist() == expected.tolist(), index
+            shared[expected] += 1
+        else:
+            assert len(stored) == 1 and not channel[stored[0]], index
+    # Real overlap exists in Bewdley, so the rule matters for this pack.
+    assert int((shared > 1).sum()) > 0
+
+    web = _read_json(PACK / "web" / "buildings.geojson")["features"]
+    for index, feat in enumerate(web):
+        stored = cells.bld_cells[cells.bld_ptr[index] : cells.bld_ptr[index + 1]]
+        assert feat["properties"]["cells"] == stored.tolist(), index
+
+
 # ---------- rating fit ----------
 
 
@@ -305,6 +383,162 @@ def test_fill_nans_nearest_valid_and_fraction_limit() -> None:
     mostly_nan[0, 0] = 1.0
     with pytest.raises(ValueError):
         dem.fill_nans(mostly_nan)
+
+
+def test_read_dtm_masks_nodata_before_block_mean(tmp_path: Path) -> None:
+    """SITES §4.1: a NoData pixel is a void, filled from its nearest valid
+    neighbour, not a −9999 value averaged into the 8 m cell."""
+    import rasterio
+    import yaml
+    from rasterio.transform import from_origin
+
+    from breakline.sites.config_model import SiteConfig
+
+    raw = yaml.safe_load(BEWDLEY_CFG.read_text())
+    raw["bbox"] = [1000.0, 2000.0, 1016.0, 2016.0]
+    cfg = SiteConfig.model_validate(raw)
+    data = np.full((16, 16), 25.0, dtype=np.float32)
+    data[3, 5] = -9999.0
+    path = tmp_path / "lidar.tif"
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        height=16,
+        width=16,
+        count=1,
+        dtype="float32",
+        crs="EPSG:27700",
+        transform=from_origin(1000.0, 2016.0, 1.0, 1.0),
+        nodata=-9999.0,
+    ) as ds:
+        ds.write(data, 1)
+
+    dtm, _ = dem.read_dtm(path, cfg)
+    assert np.isnan(dtm[3, 5])
+    assert int(np.isnan(dtm).sum()) == 1
+
+    result = dem.build_dem(path, cfg)
+    assert result.nan_count == 1
+    assert result.dem.shape == (2, 2)
+    assert np.all(result.dem == 25.0)
+    assert np.all(result.render_dem == 25.0)
+
+
+def test_rasterise_cells_keeps_cells_shared_by_two_buildings() -> None:
+    """SITES §4.6: each footprint is rasterised on its own, so a cell touched by
+    two buildings is linked to both."""
+    from breakline.sites.build.buildings import _rasterise_cells
+
+    grid = GridSpec(x0=0.0, y_top=32.0, dx=8.0, rows=4, cols=4)
+    channel = np.zeros((4, 4), dtype=bool)
+    first = box(1.0, 17.0, 7.0, 31.0)  # column 0, rows 0-1 -> cells 0, 4
+    second = box(2.0, 26.0, 14.0, 30.0)  # row 0, columns 0-1 -> cells 0, 1
+    building_ids, cell_ids = _rasterise_cells([first, second], channel, grid)
+    assert list(zip(building_ids.tolist(), cell_ids.tolist(), strict=True)) == [
+        (0, 0),
+        (0, 4),
+        (1, 0),
+        (1, 1),
+    ]
+
+
+def test_bank_profiles_measure_chainage_along_the_bank() -> None:
+    """SITES §4.5 / ENGINE §6 step 3: substring first, then offset.
+
+    Bank: south from (0, 200) to (0, 100), then east to (100, 100); the left
+    bank's land is to the east, then north (the inside of the bend). On a DEM
+    z = 10 + 0.01·x (exact under bilinear sampling), the 20 m setback point at
+    chainage 150 is (50, 120), z = 10.5; at chainage 100 (the corner) the
+    element runs east, so the point is (0, 120), z = 10.0.
+    """
+    from breakline.sites.build.bank_profiles import build_bank_profiles
+
+    grid = GridSpec(x0=-40.0, y_top=240.0, dx=8.0, rows=40, cols=40)
+    x_centres = grid.x0 + (np.arange(grid.cols) + 0.5) * grid.dx
+    dem_arr = np.tile(10.0 + 0.01 * x_centres, (grid.rows, 1)).astype(np.float32)
+    channel = np.zeros((grid.rows, grid.cols), dtype=bool)
+    bend = LineString([(0.0, 200.0), (0.0, 100.0), (100.0, 100.0)])
+    straight = LineString([(-20.0, 200.0), (-20.0, 0.0)])
+    profiles = build_bank_profiles(
+        dem_arr,
+        channel,
+        grid,
+        {"left": bend, "right": straight},
+        [0, 20],
+        step_m=50.0,
+    )
+    left = profiles.profiles["left"]
+    assert left["0"] == pytest.approx([10.0, 10.0, 10.0, 10.5], abs=1e-6)
+    assert left["20"] == pytest.approx([10.2, 10.2, 10.0, 10.5], abs=1e-6)
+
+
+def test_build_event_peak_inflow_is_flow_at_peak_in_search(tmp_path: Path) -> None:
+    """SITES §4.8: peak_utc is the maximum flow inside ``search``; the event's
+    peak_inflow_m3s is the flow at that time, even when the full window holds
+    a higher flow just after the search window."""
+    cfg = load_config("bewdley")
+    search_end = datetime(2000, 11, 13, tzinfo=UTC)  # end of search day 12 Nov
+    peak = search_end - timedelta(hours=4)
+    start = peak - timedelta(hours=40)
+    times = [start + timedelta(minutes=15 * i) for i in range(4 * 60)]
+    spike = search_end + timedelta(hours=1)
+
+    def flow_at(t: datetime) -> float:
+        if t == peak:
+            return 300.0
+        if t == spike:
+            return 400.0
+        return 100.0
+
+    def items(fn) -> dict:
+        return {
+            "items": [
+                {"dateTime": t.strftime("%Y-%m-%dT%H:%M:%SZ"), "value": fn(t)}
+                for t in times
+            ]
+        }
+
+    (tmp_path / "hydrology_nov2000_flow.json").write_text(json.dumps(items(flow_at)))
+    (tmp_path / "hydrology_nov2000_level.json").write_text(
+        json.dumps(items(lambda t: 2.0))
+    )
+    event, suspect = events.build_event(cfg, tmp_path, "nov2000", outflow_dist=791.0)
+    assert suspect == 0
+    assert event.peak_utc == peak.strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert event.peak_inflow_m3s == 300.0
+    assert max(event.series.inflow_m3s) == 400.0  # the spike is in the series
+
+
+def test_event_gap_touching_full_window_end_is_outside() -> None:
+    """SITES §4.8: only gaps inside the full window fail. A gap that starts
+    exactly at the full-window end has no time inside it."""
+    peak = datetime(2000, 1, 2, 12, 0, tzinfo=UTC)
+    full_start = peak - timedelta(hours=36)
+    full_end = peak + timedelta(hours=12)
+    series_start = full_start - timedelta(hours=1)
+    grid = [series_start + timedelta(minutes=15 * i) for i in range(4 * 56)]
+
+    def make(gap_from: datetime, gap_to: datetime) -> list[tuple[datetime, float]]:
+        return [(t, 1.0) for t in grid if not gap_from < t < gap_to]
+
+    kwargs: dict[str, Any] = dict(
+        label="Test",
+        peak=peak,
+        datum=17.0,
+        screen_hours=6,
+        initial_slope=4.03e-4,
+        outflow_dist=791.0,
+        source="x",
+    )
+    flow = [(t, 100.0) for t in grid]
+    # 3 h gap starting at full_end; the series ends at full_end, so it is fine.
+    after = make(full_end, full_end + timedelta(hours=3))
+    events.assemble_event("test", flow=flow, level=after, **kwargs)
+    # 3 h gap starting 15 min before full_end fails.
+    inside = make(full_end - timedelta(minutes=15), full_end + timedelta(hours=3))
+    with pytest.raises(ValueError, match="inside the full window"):
+        events.assemble_event("test", flow=flow, level=inside, **kwargs)
 
 
 def test_row_window_channel_rule() -> None:
@@ -780,6 +1014,21 @@ def test_bewdley_areas_in_committed_pack() -> None:
         doc = _read_json(PACK / rel)
         assert [f["properties"]["id"] for f in doc["features"]] == AREA_IDS
 
+    # SITES §4.6: area_id is the area polygon containing the footprint centroid.
+    for building, footprint in zip(
+        pack.buildings, pack.building_geometries, strict=True
+    ):
+        centroid = footprint.centroid
+        containing = [
+            area_id
+            for area_id, polygon in pack.area_geometries.items()
+            if polygon.contains(centroid)
+        ]
+        assert len(containing) <= 1, (building["id"], containing)
+        assert building["area_id"] == (containing[0] if containing else None), building[
+            "id"
+        ]
+
     buildings = _read_json(PACK / "buildings.geojson")["features"]
     by_area: dict[str, list[dict]] = {area_id: [] for area_id in AREA_IDS}
     for feat in buildings:
@@ -812,15 +1061,19 @@ def test_cli_check_lists_areas_with_property_counts() -> None:
 
     assert result.exit_code == 0, result.output
     assert "areas=4" in result.output
-    for area_id in AREA_IDS:
+    manifest = SiteManifest.model_validate(_read_json(PACK / "manifest.json"))
+    for area in manifest.areas:
         line = next(
-            (ln for ln in result.output.splitlines() if ln.strip().startswith(area_id)),
+            (ln for ln in result.output.splitlines() if ln.strip().startswith(area.id)),
             None,
         )
         assert line is not None, result.output
-        assert "properties=" in line, line
-        count = int(line.split("properties=")[1].split()[0])
-        assert count > 0, line
+        assert line.split() == [
+            f"{area.id}:",
+            f"buildings={area.building_count}",
+            f"properties={area.property_count}",
+        ], line
+        assert area.property_count > 0, line
 
 
 # ---------- full build from cached raw data ----------

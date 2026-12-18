@@ -99,17 +99,12 @@ def _median_dtm_in_polygon(
 def _rasterise_cells(
     polygons: list, channel: np.ndarray, grid: GridSpec
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Rasterise footprints on the 8 m grid, dropping channel cells."""
+    """Rasterise each footprint on the 8 m grid, dropping channel cells.
+
+    Footprints are rasterised one at a time, so a cell touched by two
+    buildings is linked to both.
+    """
     transform = from_origin(grid.x0, grid.y_top, grid.dx, grid.dx)
-    shapes = [(polygon, index + 1) for index, polygon in enumerate(polygons)]
-    raster = rasterize(
-        shapes,
-        out_shape=(grid.rows, grid.cols),
-        transform=transform,
-        fill=0,
-        all_touched=True,
-        dtype="int32",
-    )
     flat_channel = channel.ravel()
     _, nearest = distance_transform_edt(channel, return_indices=True)
     nearest_flat = nearest[0].ravel() * grid.cols + nearest[1].ravel()
@@ -117,7 +112,15 @@ def _rasterise_cells(
     building_ids: list[int] = []
     cell_ids: list[int] = []
     for index, polygon in enumerate(polygons):
-        cells = np.flatnonzero(raster.ravel() == index + 1)
+        raster = rasterize(
+            [(polygon, 1)],
+            out_shape=(grid.rows, grid.cols),
+            transform=transform,
+            fill=0,
+            all_touched=True,
+            dtype="uint8",
+        )
+        cells = np.flatnonzero(raster.ravel())
         cells = cells[~flat_channel[cells]]
         if len(cells) == 0:
             centroid = polygon.centroid

@@ -66,7 +66,8 @@ def read_dtm(path: Path, cfg: SiteConfig) -> tuple[np.ndarray, object]:
     ):
         raise ValueError("bbox is not a whole number of grid cells")
     with rasterio.open(path) as ds:
-        data = ds.read(1).astype(np.float64)
+        # NoData pixels (LiDAR voids) become NaN so fill_nans replaces them.
+        data = ds.read(1, masked=True).astype(np.float64).filled(np.nan)
         transform = ds.transform
     expected = (x0, y1, 1.0, -1.0)
     if (

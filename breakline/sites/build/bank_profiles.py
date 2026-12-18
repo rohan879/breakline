@@ -13,16 +13,14 @@ from breakline.sites.build.profiles import sample_ground
 PROFILE_STEP_M = 25.0
 
 
-def _point_at(line: LineString, chainage: float) -> tuple[float, float]:
-    """Point at ``chainage`` along ``line``, clamped to its end."""
-    if chainage <= 0.0:
-        x, y = line.coords[0]
-        return float(x), float(y)
-    if chainage >= line.length:
-        x, y = line.coords[-1]
-        return float(x), float(y)
-    part = substring(line, 0.0, float(chainage))
-    x, y = part.coords[-1]
+def _point_at(
+    line: LineString, bank: Bank, setback: int, chainage: float, step_m: float
+) -> tuple[float, float]:
+    """The compiler's point for an element starting at ``chainage`` (ENGINE §6
+    step 3): take ``substring(line, chainage, chainage + step_m)`` first, then
+    offset it landward. Chainage is measured along the bank line."""
+    segment = substring(line, chainage, min(chainage + step_m, line.length))
+    x, y = offset_landward(segment, bank, setback).coords[0]
     return float(x), float(y)
 
 
@@ -37,9 +35,10 @@ def build_bank_profiles(
 ) -> BankProfiles:
     """Ground level every ``step_m`` along each bank at each setback.
 
-    Setback 0 samples the bank line itself; larger setbacks use the compiler's
-    landward offset (``offset_landward``). Points in the channel or outside the
-    grid give ``None``.
+    Setback 0 samples the bank line itself; larger setbacks offset the bank
+    substring that starts at each chainage, as the compiler does
+    (``offset_landward``). Points in the channel or outside the grid give
+    ``None``.
     """
     profiles: dict[str, dict[str, list[float | None]]] = {}
     for bank in ("left", "right"):
@@ -50,10 +49,9 @@ def build_bank_profiles(
         chainages = np.arange(0.0, length_m, step_m)
         per_setback: dict[str, list[float | None]] = {}
         for setback in setbacks_m:
-            offset_line = line if setback == 0 else offset_landward(line, bank, setback)
             values: list[float | None] = []
             for chainage in chainages:
-                x, y = _point_at(offset_line, float(chainage))
+                x, y = _point_at(line, bank, setback, float(chainage), step_m)
                 value = sample_ground(dem, channel, grid, x, y)
                 values.append(None if value is None else round(value, 3))
             per_setback[str(setback)] = values
