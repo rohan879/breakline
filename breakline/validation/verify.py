@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 from pydantic import TypeAdapter
 
+from breakline.ai.proposer import canonical_key
 from breakline.contracts import (
     Brief,
     Diagnostic,
@@ -255,21 +256,66 @@ def _verify_record(
     return problems
 
 
+DUPLICATE_PREFIX = "Duplicate of "
+
+
+def _is_duplicate(record: RunRecord) -> bool:
+    return any(d.code == "duplicate" for d in record.diagnostics)
+
+
+def _verify_duplicate(
+    site: SitePack, record: RunRecord, earlier: dict[str, RunRecord]
+) -> list[str]:
+    """A duplicate reuses an earlier evaluation of the same scheme (AI §4)."""
+    if record.simulated or len(record.diagnostics) != 1:
+        return ["duplicate must be unsimulated with exactly one diagnostic"]
+    diag = record.diagnostics[0]
+    if (diag.severity, diag.source) != ("info", "session") or not (
+        diag.message.startswith(DUPLICATE_PREFIX)
+    ):
+        return [f"malformed duplicate diagnostic: {diag.message!r}"]
+    original_id = diag.message.removeprefix(DUPLICATE_PREFIX)
+    original = earlier.get(original_id)
+    if original is None:
+        return [f"original {original_id} is not recorded before the duplicate"]
+    if _is_duplicate(original):
+        return [f"original {original_id} is itself a duplicate"]
+
+    problems: list[str] = []
+    for name in ("event_id", "window", "climate_uplift_pct", "metrics", "frames_file"):
+        if getattr(record, name) != getattr(original, name):
+            problems.append(f"{name} differs from original {original_id}")
+    if canonical_key(record.scheme) != canonical_key(original.scheme):
+        problems.append(f"canonical scheme differs from original {original_id}")
+    mine = compile_scheme(site, record.scheme)
+    theirs = compile_scheme(site, original.scheme)
+    if not (
+        np.array_equal(mine.dem, theirs.dem)
+        and np.array_equal(mine.footprint, theirs.footprint)
+    ):
+        problems.append(f"compiled DEM differs from original {original_id}")
+    return problems
+
+
 def verify_session(session_dir: Path) -> dict:
     """Re-simulate every recorded run in a session or replay directory."""
     info, events = load_session(session_dir)
     site = load(info.site_id)
     baselines: dict[tuple[str, str, float], BaselineState] = {}
+    earlier: dict[str, RunRecord] = {}
     details = []
     for event in events:
         if event.type != "run.completed":
             continue
-        problems = _verify_record(
-            site, session_dir, info.brief, event.record, baselines
-        )
+        record = event.record
+        if _is_duplicate(record):
+            problems = _verify_duplicate(site, record, earlier)
+        else:
+            problems = _verify_record(site, session_dir, info.brief, record, baselines)
+        earlier[record.run_id] = record
         details.append(
             {
-                "run_id": event.record.run_id,
+                "run_id": record.run_id,
                 "ok": not problems,
                 "problems": problems,
             }
