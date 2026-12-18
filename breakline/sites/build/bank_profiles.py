@@ -15,12 +15,19 @@ PROFILE_STEP_M = 25.0
 
 def _point_at(
     line: LineString, bank: Bank, setback: int, chainage: float, step_m: float
-) -> tuple[float, float]:
+) -> tuple[float, float] | None:
     """The compiler's point for an element starting at ``chainage`` (ENGINE §6
     step 3): take ``substring(line, chainage, chainage + step_m)`` first, then
-    offset it landward. Chainage is measured along the bank line."""
+    offset it landward. Chainage is measured along the bank line.
+
+    Returns ``None`` when the short substring has no offset, as the compiler
+    rejects such an element with ``bad_setback``."""
     segment = substring(line, chainage, min(chainage + step_m, line.length))
-    x, y = offset_landward(segment, bank, setback).coords[0]
+    try:
+        offset = offset_landward(segment, bank, setback)
+    except ValueError:
+        return None
+    x, y = offset.coords[0]
     return float(x), float(y)
 
 
@@ -51,7 +58,11 @@ def build_bank_profiles(
         for setback in setbacks_m:
             values: list[float | None] = []
             for chainage in chainages:
-                x, y = _point_at(line, bank, setback, float(chainage), step_m)
+                point = _point_at(line, bank, setback, float(chainage), step_m)
+                if point is None:
+                    values.append(None)
+                    continue
+                x, y = point
                 value = sample_ground(dem, channel, grid, x, y)
                 values.append(None if value is None else round(value, 3))
             per_setback[str(setback)] = values

@@ -92,7 +92,7 @@ def _interpolate(
         raise ValueError(f"{name}: duplicate timestamps")
     fs, fe = full_start.timestamp(), full_end.timestamp()
     for i in range(len(times) - 1):
-        if times[i + 1] - times[i] > MAX_GAP_S and times[i] < fe and times[i + 1] >= fs:
+        if times[i + 1] - times[i] > MAX_GAP_S and times[i] < fe and times[i + 1] > fs:
             gap_start = datetime.fromtimestamp(times[i], UTC)
             gap_end = datetime.fromtimestamp(times[i + 1], UTC)
             raise ValueError(

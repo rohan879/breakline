@@ -473,6 +473,28 @@ def test_bank_profiles_measure_chainage_along_the_bank() -> None:
     assert left["20"] == pytest.approx([10.2, 10.2, 10.0, 10.5], abs=1e-6)
 
 
+def test_bank_profile_empty_offset_is_null() -> None:
+    """SITES §4.5 / ENGINE §6 step 3: a short bank substring whose landward
+    offset is empty gives ``null`` for that point, as the compiler rejects such
+    an element with ``bad_setback``; neighbouring samples stay valid."""
+    from breakline.sites.build.bank_profiles import build_bank_profiles
+
+    pack = load_path(PACK)
+    grid = pack.manifest.grid
+    channel = np.zeros((grid.rows, grid.cols), dtype=bool)
+    channel[:11, 40:50] = True
+    channel[11:, 42:52] = True
+    traced = banks.trace_banks(channel, grid, "NS")
+    dem = np.full((grid.rows, grid.cols), 20.0, dtype=np.float32)
+    profiles = build_bank_profiles(dem, channel, grid, traced, [96], step_m=25.0)
+    left = profiles.profiles["left"]["96"]
+    # ch 50 m (index 2) has no offset at setback 96 m.
+    assert left[2] is None
+    assert left[1] is not None and left[3] is not None
+    assert left[:2] == [20.0, 20.0]
+    assert all(value is not None for value in left[3:])
+
+
 def test_build_event_peak_inflow_is_flow_at_peak_in_search(tmp_path: Path) -> None:
     """SITES §4.8: peak_utc is the maximum flow inside ``search``; the event's
     peak_inflow_m3s is the flow at that time, even when the full window holds
@@ -539,6 +561,59 @@ def test_event_gap_touching_full_window_end_is_outside() -> None:
     inside = make(full_end - timedelta(minutes=15), full_end + timedelta(hours=3))
     with pytest.raises(ValueError, match="inside the full window"):
         events.assemble_event("test", flow=flow, level=inside, **kwargs)
+
+
+def test_event_gap_bounds_are_strict() -> None:
+    """SITES §4.8: a gap fails only if it overlaps the interior of the full
+    window. A 3 h gap ending exactly at full_start or starting exactly at
+    full_end passes; a gap crossing either bound fails."""
+    peak = datetime(2000, 1, 2, 12, 0, tzinfo=UTC)
+    full_start = peak - timedelta(hours=36)
+    full_end = peak + timedelta(hours=12)
+    grid_start = full_start - timedelta(hours=4)
+    grid_end = full_end + timedelta(hours=4)
+    grid = [
+        grid_start + timedelta(minutes=15 * i)
+        for i in range(int((grid_end - grid_start).total_seconds() // 900) + 1)
+    ]
+
+    def make(gap_from: datetime, gap_to: datetime) -> list[tuple[datetime, float]]:
+        return [(t, 1.0) for t in grid if not gap_from < t < gap_to]
+
+    kwargs: dict[str, Any] = dict(
+        label="Test",
+        peak=peak,
+        datum=17.0,
+        screen_hours=6,
+        initial_slope=4.03e-4,
+        outflow_dist=791.0,
+        source="x",
+    )
+    flow = [(t, 100.0) for t in grid]
+    # 3 h gap ending exactly at full_start: passes.
+    events.assemble_event(
+        "test",
+        flow=flow,
+        level=make(full_start - timedelta(hours=3), full_start),
+        **kwargs,
+    )
+    # 3 h gap starting exactly at full_end: passes.
+    events.assemble_event(
+        "test",
+        flow=flow,
+        level=make(full_end, full_end + timedelta(hours=3)),
+        **kwargs,
+    )
+    # Gap crossing full_start: fails.
+    crossing_start = make(
+        full_start - timedelta(hours=1), full_start + timedelta(hours=2)
+    )
+    with pytest.raises(ValueError, match="inside the full window"):
+        events.assemble_event("test", flow=flow, level=crossing_start, **kwargs)
+    # Gap crossing full_end: fails.
+    crossing_end = make(full_end - timedelta(hours=1), full_end + timedelta(hours=2))
+    with pytest.raises(ValueError, match="inside the full window"):
+        events.assemble_event("test", flow=flow, level=crossing_end, **kwargs)
 
 
 def test_row_window_channel_rule() -> None:
