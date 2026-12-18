@@ -472,6 +472,10 @@ def test_bewdley_config_matches_spec() -> None:
     }
     assert cfg["ea_crest_fallback_m_aod"] == 22.9
     assert cfg["ea_crest_overrides"] == {"164677": 23.3}
+    assert cfg["ea_line_ids"]["164677"] == "severnside_north"
+    assert cfg["ea_line_ids"]["793197"] == "beales_corner_south"
+    assert len(cfg["ea_line_ids"]) == 16
+    assert "794671" not in cfg["ea_line_ids"]
     assert len(cfg["limitations"]) == 2
 
 

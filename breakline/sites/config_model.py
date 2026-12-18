@@ -82,7 +82,18 @@ class SiteConfig(Model):
     climate_allowances: list[ClimateAllowanceConfig]
     ea_crest_fallback_m_aod: float
     ea_crest_overrides: dict[str, float] = Field(default_factory=dict)
+    ea_line_ids: dict[str, str] = Field(default_factory=dict)
     limitations: list[str]
+
+    @field_validator("ea_line_ids")
+    @classmethod
+    def _valid_line_ids(cls, value: dict[str, str]) -> dict[str, str]:
+        for asset_id, line_id in value.items():
+            if not line_id or line_id != line_id.strip():
+                raise ValueError(
+                    f"ea_line_ids[{asset_id!r}] must be nonblank without surrounding whitespace"
+                )
+        return value
 
     @field_validator("bbox")
     @classmethod

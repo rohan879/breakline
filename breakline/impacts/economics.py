@@ -79,30 +79,53 @@ def _building_points(site: SitePack) -> np.ndarray:
     return shapely.points(x, y)
 
 
+def _element_parts(compiled: CompiledScheme) -> list[list[tuple[str, float, float]]]:
+    """(kind, length_m, mean_height_m) for each priced constituent of every element.
+
+    Template elements are priced from their constituents, never from the
+    representative kind (IMPACTS §4, ENGINE §6 step 13).
+    """
+    parts_by_element: list[list[tuple[str, float, float]]] = []
+    for index, stat in enumerate(compiled.stats):
+        parts = compiled.template_parts.get(index)
+        if parts is not None:
+            parts_by_element.append(
+                [(p.kind, p.length_m, p.mean_height_m) for p in parts]
+            )
+        else:
+            if stat.template_id is not None:
+                raise ValueError(f"template element {index} has no template_parts")
+            parts_by_element.append([(stat.kind, stat.length_m, stat.mean_height_m)])
+    return parts_by_element
+
+
 def cost_scheme(site: SitePack, compiled: CompiledScheme) -> float:
     """Screening-level capital cost in GBP, rounded to £10,000 (IMPACTS §4)."""
     if not compiled.stats:
         return 0.0
 
+    elements = _element_parts(compiled)
     embankment_volume = sum(
-        stat.length_m * _embankment_area_per_m(stat.mean_height_m)
-        for stat in compiled.stats
-        if stat.kind == "embankment"
+        length_m * _embankment_area_per_m(mean_h)
+        for parts in elements
+        for kind, length_m, mean_h in parts
+        if kind == "embankment"
     )
     emb_rate = embankment_rate(embankment_volume) if embankment_volume > 0.0 else 0.0
     points = _building_points(site)
 
     total = 0.0
-    for stat, line in zip(compiled.stats, compiled.element_lines, strict=True):
-        h = stat.mean_height_m
-        if stat.kind == "wall":
-            element_cost = stat.length_m * _wall_rate(h)
-        elif stat.kind == "demountable":
-            element_cost = stat.length_m * DEMOUNTABLE_RATE
-        elif stat.kind == "embankment":
-            element_cost = stat.length_m * _embankment_area_per_m(h) * emb_rate
-        else:  # pragma: no cover - ElementKind is a closed Literal
-            raise ValueError(f"unknown element kind: {stat.kind}")
+    for parts, line in zip(elements, compiled.element_lines, strict=True):
+        element_cost = 0.0
+        for kind, length_m, mean_h in parts:
+            if kind == "wall":
+                element_cost += length_m * _wall_rate(mean_h)
+            elif kind == "demountable":
+                element_cost += length_m * DEMOUNTABLE_RATE
+            elif kind == "embankment":
+                element_cost += length_m * _embankment_area_per_m(mean_h) * emb_rate
+            else:  # pragma: no cover - ElementKind is a closed Literal
+                raise ValueError(f"unknown element kind: {kind}")
 
         if (
             points.size

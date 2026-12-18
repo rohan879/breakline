@@ -45,6 +45,25 @@ climate_allowances: # Severn Middle Worcestershire
   - {label: "2080s upper end", uplift_pct: 67}
 ea_crest_fallback_m_aod: 22.9 # for assets with no crest (2025 Beales Corner): median Severnside crest
 ea_crest_overrides: {"164677": 23.30} # assumption: asset 164677 crest raised from registered 22.30 to 23.30 m AOD
+# EA defence-line templates (CONTRACTS §2): one connected chain per as-built stretch.
+# Beales Corner is two disjoint chains; 794671 overlaps 793189's stretch and is ungrouped.
+ea_line_ids:
+  "164677": severnside_north
+  "77860": severnside_north
+  "78462": severnside_north
+  "492599": severnside_south
+  "96560": severnside_south
+  "96561": severnside_south
+  "793186": beales_corner_north
+  "793637": beales_corner_north
+  "793638": beales_corner_north
+  "794672": beales_corner_north
+  "793188": beales_corner_south
+  "793189": beales_corner_south
+  "793191": beales_corner_south
+  "793195": beales_corner_south
+  "793196": beales_corner_south
+  "793197": beales_corner_south
 limitations:
   - "LiDAR (composite, post-2006) contains the permanent Severnside walls but not demountables."
   - "Property counts are OS Open UPRN points inside buildings and include some non-dwellings."

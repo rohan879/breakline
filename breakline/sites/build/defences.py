@@ -44,9 +44,16 @@ def build_defences(
     *,
     fallback_m: float,
     overrides: dict[str, float] | None = None,
+    line_ids: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Filter, classify and reproject EA defence features to EPSG:27700."""
     overrides = overrides or {}
+    line_ids = line_ids or {}
+    for asset_id, line_id in line_ids.items():
+        if not line_id or line_id != line_id.strip():
+            raise ValueError(
+                f"line_id for asset {asset_id!r} must be nonblank without surrounding whitespace"
+            )
     transformer = Transformer.from_crs(4326, 27700, always_xy=True)
     out: list[dict[str, Any]] = []
     for feature in features:
@@ -68,16 +75,19 @@ def build_defences(
             crest = float(fallback_m)
             crest_source = "fallback"
         geometry = _project_geometry(shape(feature["geometry"]), transformer)
+        properties: dict[str, Any] = {
+            "asset_id": asset_id,
+            "kind": kind,
+            "crest_m_aod": round(crest, 3),
+            "crest_source": crest_source,
+            "built": _built_year(props.get("asset_start_date")),
+        }
+        if asset_id in line_ids:
+            properties["line_id"] = line_ids[asset_id]
         out.append(
             {
                 "type": "Feature",
-                "properties": {
-                    "asset_id": asset_id,
-                    "kind": kind,
-                    "crest_m_aod": round(crest, 3),
-                    "crest_source": crest_source,
-                    "built": _built_year(props.get("asset_start_date")),
-                },
+                "properties": properties,
                 "geometry": mapping(geometry),
             }
         )
@@ -89,8 +99,12 @@ def build_defences_file(
     *,
     fallback_m: float,
     overrides: dict[str, float] | None = None,
+    line_ids: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     document = json.loads(path.read_text(encoding="utf-8"))
     return build_defences(
-        document.get("features", []), fallback_m=fallback_m, overrides=overrides
+        document.get("features", []),
+        fallback_m=fallback_m,
+        overrides=overrides,
+        line_ids=line_ids,
     )

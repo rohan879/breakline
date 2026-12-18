@@ -12,6 +12,7 @@ from shapely.geometry import LineString
 from breakline.contracts import (
     Brief,
     Diagnostic,
+    ElementKind,
     ElementStats,
     RunMetrics,
     RunRecord,
@@ -26,7 +27,7 @@ from breakline.impacts import (
 )
 from breakline.impacts.economics import damage_fraction, embankment_rate
 from breakline.impacts.score import score_value
-from breakline.schemes.compiler import CompiledScheme
+from breakline.schemes.compiler import CompiledScheme, TemplatePart
 from breakline.sites.sitepack import SitePack, load
 
 
@@ -205,6 +206,130 @@ def test_cost_embankment_uses_scheme_total_volume() -> None:
 def test_cost_empty_scheme_is_zero() -> None:
     site = load("tiny")
     assert cost_scheme(site, _compiled(site)) == 0.0
+
+
+def _part(
+    asset_id: str,
+    kind: ElementKind,
+    length_m: float,
+    mean_height_m: float,
+) -> TemplatePart:
+    return TemplatePart(
+        asset_id=asset_id,
+        kind=kind,
+        crest_m_aod=23.0,
+        length_m=length_m,
+        mean_height_m=mean_height_m,
+        max_height_m=mean_height_m,
+        footprint_cells=0,
+    )
+
+
+def _template_compiled(
+    site: SitePack,
+    representative_kind: ElementKind,
+    parts: list[TemplatePart],
+    line: LineString,
+    *,
+    other: list[tuple[ElementKind, float, float, LineString]] | None = None,
+) -> CompiledScheme:
+    """One template element (index 0) with constituents, plus optional non-template elements."""
+    rows, cols = site.dem.shape
+    stats = [
+        ElementStats(
+            index=0,
+            kind=representative_kind,
+            template_id="t1",
+            length_m=sum(p.length_m for p in parts),
+            mean_height_m=parts[0].mean_height_m,
+            max_height_m=max(p.max_height_m for p in parts),
+            footprint_cells=0,
+            line=[(float(x), float(y)) for x, y in line.coords],
+        )
+    ]
+    lines = [line]
+    for kind, length_m, mean_h, element_line in other or []:
+        index = len(stats)
+        stats.append(
+            ElementStats(
+                index=index,
+                kind=kind,
+                length_m=length_m,
+                mean_height_m=mean_h,
+                max_height_m=mean_h,
+                footprint_cells=0,
+                line=[(float(x), float(y)) for x, y in element_line.coords],
+            )
+        )
+        lines.append(element_line)
+    return CompiledScheme(
+        scheme_id="s-template",
+        dem=site.dem.copy(),
+        footprint=np.zeros((rows, cols), dtype=bool),
+        element_cells=[],
+        element_lines=lines,
+        stats=stats,
+        diagnostics=[],
+        template_parts={0: list(parts)},
+    )
+
+
+def test_template_costed_from_constituents_not_representative_kind() -> None:
+    site = load("tiny")
+    far = LineString([(20.0, 300.0), (120.0, 300.0)])
+    # 60 m wall at h 1.5 (4,500/m) + 180 m demountable (4,200/m) = £1,026,000.
+    # The representative kind (demountable) would price all 240 m at 4,200/m.
+    compiled = _template_compiled(
+        site,
+        "demountable",
+        [_part("a1", "wall", 60.0, 1.5), _part("a2", "demountable", 180.0, 1.0)],
+        far,
+    )
+    assert cost_scheme(site, compiled) == 1_030_000.0
+
+
+def test_template_constituent_uses_own_kind_and_height_band() -> None:
+    site = load("tiny")
+    far = LineString([(20.0, 300.0), (120.0, 300.0)])
+    # Wall bands by the constituent's own mean height: 1.19 -> 2,200/m; 1.2 -> 4,500/m.
+    low = _template_compiled(site, "wall", [_part("a1", "wall", 100.0, 1.19)], far)
+    mid = _template_compiled(site, "wall", [_part("a1", "wall", 100.0, 1.2)], far)
+    assert cost_scheme(site, low) == 220_000.0
+    assert cost_scheme(site, mid) == 450_000.0
+    # Demountable rate does not depend on height.
+    dem = _template_compiled(
+        site, "demountable", [_part("a1", "demountable", 100.0, 2.0)], far
+    )
+    assert cost_scheme(site, dem) == 420_000.0
+
+
+def test_template_urban_factor_applies_to_whole_template() -> None:
+    site = load("tiny")
+    # Passes through the east building cells (rows 12–15, cols 40–46 → x≈324–376, y≈196–220).
+    near = LineString([(324.0, 220.0), (424.0, 220.0)])
+    # Base: 60 m wall h 1.5 (270,000) + 40 m demountable (168,000) = 438,000; × 6.
+    compiled = _template_compiled(
+        site,
+        "wall",
+        [_part("a1", "wall", 60.0, 1.5), _part("a2", "demountable", 40.0, 1.0)],
+        near,
+    )
+    assert cost_scheme(site, compiled) == 2_630_000.0
+
+
+def test_template_embankment_volume_counts_toward_scheme_total() -> None:
+    site = load("tiny")
+    far = LineString([(20.0, 300.0), (120.0, 300.0)])
+    # Bank embankment 10 m at h 1.0 = 60 m³; template constituent 80 m at h 1.0 = 480 m³.
+    # Total 540 m³ selects the 146 £/m³ band: 540 × 146 = £78,840 → £80,000.
+    compiled = _template_compiled(
+        site,
+        "embankment",
+        [_part("a1", "embankment", 80.0, 1.0)],
+        far,
+        other=[("embankment", 10.0, 1.0, far)],
+    )
+    assert cost_scheme(site, compiled) == 80_000.0
 
 
 # ---------- score and feasibility (§5) ----------

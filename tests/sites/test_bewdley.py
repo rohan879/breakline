@@ -512,6 +512,120 @@ def test_defences_mapping_and_fallback() -> None:
     assert over_by_id["3"]["crest_source"] == "fallback"
 
 
+def _defence_features():
+    geometry = {
+        "type": "LineString",
+        "coordinates": [[-2.32, 52.38], [-2.31, 52.38]],
+    }
+    return [
+        {
+            "type": "Feature",
+            "properties": {
+                "asset_id": "2",
+                "asset_sub_type": "Wall",
+                "asset_start_date": "01/05/2007",
+                "actual_dcl": 22.3,
+                "effective_cl": None,
+            },
+            "geometry": geometry,
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "asset_id": "3",
+                "asset_sub_type": "Demountable Defence",
+                "asset_start_date": "01/08/2025",
+                "actual_dcl": None,
+                "effective_cl": None,
+            },
+            "geometry": geometry,
+        },
+    ]
+
+
+def test_defences_writes_line_id_from_config() -> None:
+    result = defences.build_defences(
+        _defence_features(), fallback_m=22.9, line_ids={"2": "severnside_north"}
+    )
+    by_id = {f["properties"]["asset_id"]: f["properties"] for f in result["features"]}
+    assert by_id["2"]["line_id"] == "severnside_north"
+    assert "line_id" not in by_id["3"]
+
+    for bad in ("", " severnside_north", "severnside_north "):
+        with pytest.raises(ValueError):
+            defences.build_defences(
+                _defence_features(), fallback_m=22.9, line_ids={"2": bad}
+            )
+
+
+BEWDLEY_LINE_IDS = {
+    "164677": "severnside_north",
+    "77860": "severnside_north",
+    "78462": "severnside_north",
+    "492599": "severnside_south",
+    "96560": "severnside_south",
+    "96561": "severnside_south",
+    "793186": "beales_corner_north",
+    "793637": "beales_corner_north",
+    "793638": "beales_corner_north",
+    "794672": "beales_corner_north",
+    "793188": "beales_corner_south",
+    "793189": "beales_corner_south",
+    "793191": "beales_corner_south",
+    "793195": "beales_corner_south",
+    "793196": "beales_corner_south",
+    "793197": "beales_corner_south",
+}
+
+
+def test_committed_pack_line_ids_match_config_and_catalogue() -> None:
+    from breakline.schemes.templates import template_catalogue
+
+    assert load_config("bewdley").ea_line_ids == BEWDLEY_LINE_IDS
+    pack = load_path(PACK)
+    pack_ids = {a["asset_id"]: a["line_id"] for a in pack.defences_ea if "line_id" in a}
+    assert pack_ids == BEWDLEY_LINE_IDS
+    assert "794671" not in pack_ids
+
+    catalogue = template_catalogue(pack)
+    assert {
+        template_id: tuple(a["asset_id"] for a in line.assets)
+        for template_id, line in catalogue.items()
+    } == {
+        "beales_corner_north": ("793186", "793637", "793638", "794672"),
+        "beales_corner_south": (
+            "793188",
+            "793189",
+            "793191",
+            "793195",
+            "793196",
+            "793197",
+        ),
+        "severnside_north": ("164677", "77860", "78462"),
+        "severnside_south": ("492599", "96560", "96561"),
+    }
+    assert catalogue["severnside_north"].kind == "demountable"
+    assert catalogue["severnside_north"].length_m == pytest.approx(256.9, abs=0.1)
+    assert catalogue["severnside_south"].kind == "demountable"
+    assert catalogue["severnside_south"].length_m == pytest.approx(238.4, abs=0.1)
+    assert catalogue["beales_corner_north"].kind == "wall"
+    assert catalogue["beales_corner_north"].length_m == pytest.approx(61.4, abs=0.1)
+    assert catalogue["beales_corner_south"].kind == "wall"
+    assert catalogue["beales_corner_south"].length_m == pytest.approx(184.4, abs=0.1)
+
+
+def test_config_rejects_invalid_line_id_values() -> None:
+    import yaml
+    from pydantic import ValidationError
+    from breakline.sites.config_model import SiteConfig
+
+    raw = yaml.safe_load(BEWDLEY_CFG.read_text())
+    for bad in ("", " severnside_north", "severnside_north "):
+        raw["ea_line_ids"] = {"164677": bad}
+        with pytest.raises(ValidationError):
+            SiteConfig.model_validate(raw)
+
+
 def test_hydrology_timestamps_with_z_and_suspect_quality() -> None:
     items = [
         {"dateTime": "2000-10-28T00:00:00Z", "value": 100.0, "quality": "Good"},

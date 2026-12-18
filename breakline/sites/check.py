@@ -254,6 +254,14 @@ def _check_geojson(pack_dir: Path, pack: SitePack) -> None:
             props["crest_source"] in CREST_SOURCES,
             f"defences_ea.geojson[{index}]: bad crest_source",
         )
+        if "line_id" in props:
+            line_id = props["line_id"]
+            _require(
+                isinstance(line_id, str)
+                and bool(line_id)
+                and line_id == line_id.strip(),
+                f"defences_ea.geojson[{index}]: invalid line_id {line_id!r}",
+            )
 
 
 def _check_profiles(pack_dir: Path, pack: SitePack) -> None:

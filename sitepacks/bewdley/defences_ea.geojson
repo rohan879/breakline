@@ -8,7 +8,8 @@
         "kind": "wall",
         "crest_m_aod": 23.3,
         "crest_source": "override",
-        "built": "2007"
+        "built": "2007",
+        "line_id": "severnside_north"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -41,7 +42,8 @@
         "kind": "demountable",
         "crest_m_aod": 22.87,
         "crest_source": "effective",
-        "built": "2006"
+        "built": "2006",
+        "line_id": "severnside_south"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -82,7 +84,8 @@
         "kind": "demountable",
         "crest_m_aod": 23.3,
         "crest_source": "effective",
-        "built": "2003"
+        "built": "2003",
+        "line_id": "severnside_north"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -147,7 +150,8 @@
         "kind": "wall",
         "crest_m_aod": 23.63,
         "crest_source": "actual",
-        "built": "2007"
+        "built": "2007",
+        "line_id": "severnside_north"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -184,7 +188,8 @@
         "kind": "wall",
         "crest_m_aod": 22.9,
         "crest_source": "fallback",
-        "built": "2025"
+        "built": "2025",
+        "line_id": "beales_corner_north"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -209,7 +214,8 @@
         "kind": "demountable",
         "crest_m_aod": 22.9,
         "crest_source": "fallback",
-        "built": "2025"
+        "built": "2025",
+        "line_id": "beales_corner_south"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -286,7 +292,8 @@
         "kind": "wall",
         "crest_m_aod": 22.9,
         "crest_source": "fallback",
-        "built": "2025"
+        "built": "2025",
+        "line_id": "beales_corner_south"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -311,7 +318,8 @@
         "kind": "demountable",
         "crest_m_aod": 22.9,
         "crest_source": "fallback",
-        "built": "2025"
+        "built": "2025",
+        "line_id": "beales_corner_south"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -344,7 +352,8 @@
         "kind": "wall",
         "crest_m_aod": 22.9,
         "crest_source": "fallback",
-        "built": "2025"
+        "built": "2025",
+        "line_id": "beales_corner_south"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -369,7 +378,8 @@
         "kind": "wall",
         "crest_m_aod": 22.9,
         "crest_source": "fallback",
-        "built": "2025"
+        "built": "2025",
+        "line_id": "beales_corner_south"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -398,7 +408,8 @@
         "kind": "wall",
         "crest_m_aod": 22.9,
         "crest_source": "fallback",
-        "built": "2025"
+        "built": "2025",
+        "line_id": "beales_corner_south"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -451,7 +462,8 @@
         "kind": "wall",
         "crest_m_aod": 22.9,
         "crest_source": "fallback",
-        "built": "2025"
+        "built": "2025",
+        "line_id": "beales_corner_north"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -480,7 +492,8 @@
         "kind": "wall",
         "crest_m_aod": 22.9,
         "crest_source": "fallback",
-        "built": "2025"
+        "built": "2025",
+        "line_id": "beales_corner_north"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -530,7 +543,8 @@
         "kind": "wall",
         "crest_m_aod": 22.9,
         "crest_source": "fallback",
-        "built": "2025"
+        "built": "2025",
+        "line_id": "beales_corner_north"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -555,7 +569,8 @@
         "kind": "wall",
         "crest_m_aod": 22.349,
         "crest_source": "actual",
-        "built": "2007"
+        "built": "2007",
+        "line_id": "severnside_south"
       },
       "geometry": {
         "type": "MultiLineString",
@@ -580,7 +595,8 @@
         "kind": "demountable",
         "crest_m_aod": 23.18,
         "crest_source": "effective",
-        "built": "2006"
+        "built": "2006",
+        "line_id": "severnside_south"
       },
       "geometry": {
         "type": "MultiLineString",
