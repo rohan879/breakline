@@ -2,11 +2,24 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import typer
 
+from breakline.baselines import random_search, reference
 from breakline.cli._common import not_implemented
+from breakline.config import get_settings
+from breakline.contracts import Brief
+from breakline.sites.sitepack import load
+
+
+def _load_brief_or_exit(path: Path) -> Brief:
+    try:
+        return Brief.model_validate_json(path.read_bytes())
+    except (OSError, ValueError) as exc:
+        typer.echo(f"cannot read brief {path}: {exc}", err=True)
+        raise typer.Exit(code=1)
 
 
 def baseline(
@@ -23,4 +36,42 @@ def baseline(
     ),
 ) -> None:
     """Run a baseline and write a session directory."""
-    not_implemented()
+    if method not in {"nothing", "ea", "random"}:
+        not_implemented()
+    brief_model = _load_brief_or_exit(brief)
+    try:
+        site = load(brief_model.site_id)
+    except FileNotFoundError:
+        typer.echo(f"unknown site: {brief_model.site_id}", err=True)
+        raise typer.Exit(code=1)
+    event = site.events.get(brief_model.event_id)
+    if event is None:
+        typer.echo(f"unknown event: {brief_model.event_id}", err=True)
+        raise typer.Exit(code=1)
+    root = get_settings().data_dir / "sessions"
+    if method == "nothing":
+        path = reference.run_nothing(site, brief_model, event, root)
+    elif method == "ea":
+        before_year = None
+        if before is not None:
+            try:
+                before_year = int(before)
+            except ValueError:
+                typer.echo(f"--before must be a year: {before}", err=True)
+                raise typer.Exit(code=2)
+        path = reference.run_ea(site, brief_model, event, root, before=before_year)
+    else:
+        if sims < 1:
+            typer.echo("--sims must be >= 1", err=True)
+            raise typer.Exit(code=2)
+        path = random_search.run_random(
+            site, brief_model, event, root, sims=sims, seed=seed
+        )
+        sampler = json.loads((path / "sampler.json").read_bytes())
+        attempts = [item["attempts"] for item in sampler["schemes"]]
+        typer.echo(
+            f"sampler: {sampler['total_attempts']} attempts for {len(attempts)} "
+            f"schemes (min {min(attempts)}, median {sorted(attempts)[len(attempts) // 2]}, "
+            f"max {max(attempts)})"
+        )
+    typer.echo(f"wrote {path}")
