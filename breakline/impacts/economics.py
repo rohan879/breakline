@@ -67,16 +67,11 @@ def _embankment_area_per_m(mean_height_m: float) -> float:
     return mean_height_m * (3.0 + 3.0 * mean_height_m)
 
 
-def _building_points(site: SitePack) -> np.ndarray:
-    """Cell centres of every building cell (grid coordinates)."""
-    cells = np.unique(site.building_cells.bld_cells)
-    if cells.size == 0:
-        return shapely.points(np.empty(0), np.empty(0))
-    grid = site.manifest.grid
-    rows, cols = np.divmod(cells, grid.cols)
-    x = grid.x0 + (cols + 0.5) * grid.dx
-    y = grid.y_top - (rows + 0.5) * grid.dx
-    return shapely.points(x, y)
+def _building_footprints(site: SitePack) -> np.ndarray:
+    """Building footprint polygons (empty array when the pack has none)."""
+    if not site.building_geometries:
+        return np.empty(0, dtype=object)
+    return np.asarray(site.building_geometries, dtype=object)
 
 
 def _element_parts(compiled: CompiledScheme) -> list[list[tuple[str, float, float]]]:
@@ -112,7 +107,7 @@ def cost_scheme(site: SitePack, compiled: CompiledScheme) -> float:
         if kind == "embankment"
     )
     emb_rate = embankment_rate(embankment_volume) if embankment_volume > 0.0 else 0.0
-    points = _building_points(site)
+    footprints = _building_footprints(site)
 
     total = 0.0
     for parts, line in zip(elements, compiled.element_lines, strict=True):
@@ -128,8 +123,9 @@ def cost_scheme(site: SitePack, compiled: CompiledScheme) -> float:
                 raise ValueError(f"unknown element kind: {kind}")
 
         if (
-            points.size
-            and float(shapely.distance(line, points).min()) <= URBAN_BUILDING_DISTANCE_M
+            footprints.size
+            and float(shapely.distance(line, footprints).min())
+            <= URBAN_BUILDING_DISTANCE_M
         ):
             element_cost *= URBAN_FACTOR
         total += element_cost

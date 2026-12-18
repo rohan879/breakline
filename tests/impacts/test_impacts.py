@@ -164,6 +164,21 @@ def test_cost_100m_wall_with_buildings() -> None:
     assert cost_scheme(site, compiled) == 2_700_000.0
 
 
+def test_cost_urban_factor_uses_building_footprints_not_cell_centres() -> None:
+    site = load("tiny")
+    # East building footprints reach y = 225; their cell centres reach y = 228.
+    # The wall at y = 277 is 52 m from the nearest footprint (49 m from its cell
+    # centre), so IMPACTS §4's "building within 50 m" does not apply.
+    line = LineString([(324.0, 277.0), (424.0, 277.0)])
+    compiled = _compiled(site, [("wall", 100.0, 1.5, line)])
+    assert cost_scheme(site, compiled) == 450_000.0
+
+    # 49.5 m from the nearest footprint: the factor applies.
+    near = LineString([(324.0, 274.5), (424.0, 274.5)])
+    compiled_near = _compiled(site, [("wall", 100.0, 1.5, near)])
+    assert cost_scheme(site, compiled_near) == 2_700_000.0
+
+
 def test_cost_wall_height_bands_and_rounding() -> None:
     site = load("tiny")
     far = LineString([(20.0, 300.0), (120.0, 300.0)])
@@ -201,6 +216,25 @@ def test_cost_embankment_uses_scheme_total_volume() -> None:
     compiled = _compiled(site, [("embankment", 100.0, 1.0, far)])
     expected = round(100.0 * 6.0 * 146.0 / 10_000.0) * 10_000.0
     assert cost_scheme(site, compiled) == expected
+
+
+def test_cost_embankment_volume_is_summed_across_elements() -> None:
+    site = load("tiny")
+    far = LineString([(20.0, 300.0), (120.0, 300.0)])
+    # Two 60 m embankments at h = 1.0: 360 m³ each, 720 m³ together.
+    # Each alone selects 291 £/m³ (104,760 → £100,000); together they select
+    # 146 £/m³: 720 × 146 = £105,120 → £110,000. Per-element pricing would give
+    # 2 × 104,760 = £209,520 → £210,000.
+    one = _compiled(site, [("embankment", 60.0, 1.0, far)])
+    assert cost_scheme(site, one) == 100_000.0
+    two = _compiled(
+        site,
+        [
+            ("embankment", 60.0, 1.0, far),
+            ("embankment", 60.0, 1.0, LineString([(20.0, 260.0), (120.0, 260.0)])),
+        ],
+    )
+    assert cost_scheme(site, two) == 110_000.0
 
 
 def test_cost_empty_scheme_is_zero() -> None:
@@ -492,11 +526,14 @@ def test_damage_and_damage_avoided() -> None:
     base = baseline_state(site, _out(site, _wet_buildings(site, [0, 1], depth=2.0)))
     out = _out(site, _wet_buildings(site, [0], depth=2.0))
     metrics, _ = evaluate(site, _brief(), _compiled(site), out, base)
-    assert base.damage_gbp > 0.0
-    assert metrics.damage_gbp > 0.0
-    assert math.isclose(
-        metrics.damage_avoided_gbp, base.damage_gbp - metrics.damage_gbp
-    )
+    # Worked from IMPACTS §3.1 and the tiny pack. Building 0: cells with h = 2.0
+    # have max DEM z = 18.7808 m, ground = 18.682 m, so depth = 2.0988 m. The
+    # curve between 2 m (0.60) and 3 m (0.75) gives 0.61482; footprint 100 m² at
+    # £1,000/m² gives £61,482.01. Building 1 has the same footprint and ground.
+    # Baseline (0 and 1): £122,964.02; current (0): £61,482.01.
+    assert math.isclose(base.damage_gbp, 122_964.02, abs_tol=0.05)
+    assert math.isclose(metrics.damage_gbp, 61_482.01, abs_tol=0.05)
+    assert math.isclose(metrics.damage_avoided_gbp, 61_482.01, abs_tol=0.05)
     assert metrics.benefit_cost_ratio is None  # cost 0
 
 
@@ -566,6 +603,19 @@ def test_downstream_change_uses_rating_when_present() -> None:
         rating.z0 + rating.a * 4.0**rating.b
     )
     assert math.isclose(metrics.downstream_stage_change_m, expected, abs_tol=1e-9)
+
+
+def test_negative_q_peak_is_treated_as_zero_flow() -> None:
+    site = load("tiny")
+    rating = site.manifest.rating
+    assert rating is not None
+    base = baseline_state(site, _out(site, np.zeros(site.dem.shape), q_peak=4.0))
+    # IMPACTS §3: rating(Q) = z0 + a·max(Q, 0)^b, so rating(-16.78) = z0.
+    out = _out(site, np.zeros(site.dem.shape), q_peak=-16.78)
+    metrics, diags = evaluate(site, _brief(), _compiled(site), out, base)
+    expected = rating.z0 - (rating.z0 + rating.a * 4.0**rating.b)
+    assert math.isclose(metrics.downstream_stage_change_m, expected, abs_tol=1e-9)
+    assert "downstream_rise" not in {d.code for d in diags}
 
 
 def test_downstream_change_uses_stage_when_no_rating() -> None:

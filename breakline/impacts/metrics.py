@@ -96,7 +96,8 @@ def baseline_state(site: SitePack, out: RunOutput) -> BaselineState:
 
 
 def _rating(rating, q: float) -> float:
-    return float(rating.z0 + rating.a * q**rating.b)
+    # IMPACTS §3: Q <= 0 is treated as zero flow (the rating is fitted on Q > 0).
+    return float(rating.z0 + rating.a * max(float(q), 0.0) ** rating.b)
 
 
 def evaluate(

@@ -8,7 +8,7 @@ from functools import cache
 from pathlib import Path
 
 import numpy as np
-from shapely.geometry import LineString, shape
+from shapely.geometry import LineString, MultiPolygon, Polygon, shape
 
 from breakline.contracts import Bank, BankProfiles, Event, SiteManifest
 
@@ -31,7 +31,9 @@ class SitePack:
     chan_dist: np.ndarray
     building_cells: BuildingCells
     buildings: list[dict]
+    building_geometries: list[Polygon | MultiPolygon]
     areas: list[dict]
+    area_geometries: dict[str, Polygon | MultiPolygon]
     banks: dict[Bank, LineString]
     profiles: BankProfiles
     events: dict[str, Event]
@@ -67,12 +69,19 @@ def load_path(pack_dir: Path) -> SitePack:
 
     buildings_doc = _read_json(pack_dir / "buildings.geojson")
     buildings = [dict(feat["properties"]) for feat in buildings_doc["features"]]
+    building_geometries = [
+        shape(feat["geometry"]) for feat in buildings_doc["features"]
+    ]
     building_cells = _load_building_cells(
         pack_dir / "building_cells.npz", len(buildings)
     )
 
     areas_doc = _read_json(pack_dir / "areas.geojson")
     areas = [dict(feat["properties"]) for feat in areas_doc["features"]]
+    area_geometries = {
+        feat["properties"]["id"]: shape(feat["geometry"])
+        for feat in areas_doc["features"]
+    }
 
     alignments_doc = _read_json(pack_dir / "alignments.geojson")
     banks: dict[Bank, LineString] = {}
@@ -108,7 +117,9 @@ def load_path(pack_dir: Path) -> SitePack:
         chan_dist=chan_dist,
         building_cells=building_cells,
         buildings=buildings,
+        building_geometries=building_geometries,
         areas=areas,
+        area_geometries=area_geometries,
         banks=banks,
         profiles=profiles,
         events=events,

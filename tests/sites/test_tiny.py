@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PIL import Image
-from shapely.geometry import LineString, shape
+from shapely.geometry import LineString, MultiPolygon, Polygon, shape
 from shapely.ops import substring
 from typer.testing import CliRunner
 
@@ -373,7 +373,15 @@ def test_loader_exposes_pack_fields(built: Path) -> None:
     assert len(pack.building_cells.bld_cells) == 12 * 9
     assert len(pack.buildings) == 12
     assert pack.buildings[0]["id"] == 0
+    assert len(pack.building_geometries) == 12
+    assert all(isinstance(g, (Polygon, MultiPolygon)) for g in pack.building_geometries)
+    assert pack.building_geometries[0].centroid.x == pytest.approx(324.0)
     assert len(pack.areas) == 2
+    assert set(pack.area_geometries) == {"east", "west"}
+    assert all(
+        isinstance(g, (Polygon, MultiPolygon)) for g in pack.area_geometries.values()
+    )
+    assert pack.area_geometries["east"].centroid.x == pytest.approx(348.0)
     assert set(pack.banks) == {"left", "right"}
     assert all(isinstance(line, LineString) for line in pack.banks.values())
     assert pack.profiles.step_m == 25.0

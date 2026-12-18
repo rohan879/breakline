@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+import re
 from dataclasses import dataclass
 
 import numpy as np
@@ -21,6 +22,7 @@ from breakline.contracts import (
     Scheme,
     SchemeOrigin,
 )
+from breakline.engine.solver import simulate
 from breakline.impacts import baseline_state, evaluate
 from breakline.impacts.diagnostics import _compass_end, _protected_zone
 from breakline.schemes.compiler import CompiledScheme, compile_scheme
@@ -277,6 +279,36 @@ def test_outflanked_severity_thresholds() -> None:
         assert d.value == float(len(indices))
 
 
+def test_outflanked_end_uses_building_footprint_centroid_bewdley() -> None:
+    # Review case: wall from (378704, 275586.3) to (378704, 275546.3). Building
+    # 187's footprint centroid is (378721.56, 275566.68), 26.33 m from the start
+    # (north) end and 26.90 m from the end (south); its building-cell centre mean
+    # is nearer the south end. IMPACTS §3.2 names the end nearest the buildings'
+    # centroid, so this must report the north (start) end.
+    site = load("bewdley")
+    h = _wet_buildings(site, [187], depth=1.0)
+    base = baseline_state(site, _out(site, h))
+    line = LineString([(378704.0, 275586.3), (378704.0, 275546.3)])
+    compiled = _compiled(site, [("wall", line, np.array([], dtype=np.int64), 1.5)])
+    _, diags = evaluate(
+        site,
+        _brief(
+            site_id="bewdley",
+            event_id="nov2000",
+            max_new_flooded_properties=5,
+        ),
+        compiled,
+        _out(site, h),
+        base,
+    )
+    d = _by_code(diags, "outflanked")[0]
+    assert d.value == 1.0
+    assert d.severity == "warning"
+    assert d.location == pytest.approx((378704.0, 275586.3))
+    assert "north end" in d.message
+    assert len(d.message) <= 140
+
+
 def test_outflanked_absent_when_element_overtopped() -> None:
     site = load("tiny")
     h = _wet_buildings(site, [0, 1, 2], depth=1.0)
@@ -431,7 +463,29 @@ def test_full_length_high_wall_on_east_bank_protects_east_area() -> None:
     assert "overtopped" not in codes
 
 
-def test_short_wall_with_open_end_names_the_end() -> None:
+def test_short_wall_with_open_end_real_run_reports_overtopped() -> None:
+    # IMPACTS §7: the open-ended wall (left bank, ch 0-24, setback 0, crest 19 m)
+    # on a real tiny simulation. It is overtopped, so no outflanked diagnostic is
+    # produced and the message names the chainage (§3.2), not the end.
+    site = load("tiny")
+    compiled = _compile_wall(site, "left", 0, 0.0, 24.0, 19.0)
+    assert compiled.feasible
+    event = site.events["synth"]
+    base = baseline_state(site, simulate(site, event, "screen"))
+    out = simulate(site, event, "screen", dem=compiled.dem)
+    _, diags = evaluate(site, _brief(max_new_flooded_properties=5), compiled, out, base)
+    assert _by_code(diags, "outflanked") == []
+    d = _by_code(diags, "overtopped")[0]
+    assert d.severity == "critical"
+    assert d.value >= 0.30  # critical threshold; the depth itself is a simulator output
+    assert re.fullmatch(r"Overtopped by \d\.\d\d m at ch \d+ m", d.message)
+    assert len(d.message) <= 140
+
+
+def test_short_wall_with_open_end_names_south_end_when_not_overtopped() -> None:
+    # Synthetic depths (not a real run): equal in both runs and below the crest,
+    # so the wall is not overtopped and the flooded east properties behind it
+    # trigger outflanked naming the nearest end (south).
     site = load("tiny")
     line = substring(site.banks["left"], 80.0, 140.0)
     assert line.coords[0] == pytest.approx((264.0, 240.0))
@@ -443,8 +497,6 @@ def test_short_wall_with_open_end_names_the_end() -> None:
     _, diags = evaluate(
         site, _brief(max_new_flooded_properties=5), compiled, _out(site, h), base
     )
-    codes = {d.code for d in diags}
-    assert "outflanked" in codes or "overtopped" in codes
     d = _by_code(diags, "outflanked")[0]
     assert "south end" in d.message
     assert len(d.message) <= 140
@@ -638,6 +690,35 @@ def test_priority_unprotected_one_per_area() -> None:
         base2,
     )
     assert _by_code(diags3, "priority_unprotected") == []
+
+
+def test_priority_unprotected_location_is_area_centroid_bewdley() -> None:
+    # IMPACTS §3.2: the marker is the area centroid, not the mean building
+    # position. Beales Corner's polygon centroid is (378834.33, 275426.58); the
+    # mean building-cell centre of its counted buildings is (378847.93, 275432.68).
+    site = load("bewdley")
+    in_area = [
+        i for i, b in enumerate(site.buildings) if b.get("area_id") == "beales_corner"
+    ]
+    h = _wet_buildings(site, in_area, depth=1.0)
+    base = baseline_state(site, _out(site, h))
+    compiled = _compiled(site)
+    _, diags = evaluate(
+        site,
+        _brief(
+            site_id="bewdley",
+            event_id="nov2000",
+            priority_areas=["beales_corner"],
+            max_new_flooded_properties=5,
+        ),
+        compiled,
+        _out(site, h),
+        base,
+    )
+    d = _by_code(diags, "priority_unprotected")[0]
+    assert d.location == pytest.approx((378834.33, 275426.58), abs=0.02)
+    assert d.value == pytest.approx(0.0)
+    assert "Beales Corner" in d.message
 
 
 def test_all_diagnostics_are_impacts_messages_at_most_140_chars() -> None:

@@ -31,22 +31,12 @@ PRIORITY_PROTECTED_SHARE = 0.50
 
 
 def _building_centroids(site: SitePack) -> np.ndarray:
-    """Mean cell centre of each building's cells, in EPSG:27700 (shape [n, 2])."""
-    grid = site.manifest.grid
-    ptr = site.building_cells.bld_ptr
-    cells = site.building_cells.bld_cells
-    n = len(ptr) - 1
-    rows, cols = np.divmod(cells, grid.cols)
-    xs = grid.x0 + (cols + 0.5) * grid.dx
-    ys = grid.y_top - (rows + 0.5) * grid.dx
-    counts = np.diff(ptr)
-    out = np.zeros((n, 2), dtype=np.float64)
-    nonempty = counts > 0
-    starts = ptr[:-1][nonempty]
-    if starts.size:
-        out[nonempty, 0] = np.add.reduceat(xs, starts) / counts[nonempty]
-        out[nonempty, 1] = np.add.reduceat(ys, starts) / counts[nonempty]
-    return out
+    """Footprint centroid of each building, in EPSG:27700 (shape [n, 2])."""
+    if not site.building_geometries:
+        return np.zeros((0, 2), dtype=np.float64)
+    geoms = np.asarray(site.building_geometries, dtype=object)
+    centroids = shapely.centroid(geoms)
+    return np.column_stack([shapely.get_x(centroids), shapely.get_y(centroids)])
 
 
 def _cell_centre(site: SitePack, flat: int) -> tuple[float, float]:
@@ -429,10 +419,8 @@ def diagnostics(
         share = protected_props / baseline_props
         if share >= PRIORITY_PROTECTED_SHARE:
             continue
-        members = np.flatnonzero(in_area & counted)
-        if not members.size:
-            members = np.flatnonzero(in_area & base.bld_flooded)
-        centroid = centroids[members].mean(axis=0)
+        area_geometry = site.area_geometries[area_id]
+        centroid = (area_geometry.centroid.x, area_geometry.centroid.y)
         name = names.get(area_id, area_id)
         out.append(
             Diagnostic(
@@ -443,7 +431,7 @@ def diagnostics(
                     f"{name}: only {share * 100:.1f}% of {baseline_props} "
                     "at-risk properties are protected"
                 ),
-                location=(float(centroid[0]), float(centroid[1])),
+                location=centroid,
                 value=float(share),
             )
         )

@@ -218,7 +218,7 @@ class Brief(Model):
     site_id: str
     event_id: str
     climate_uplift_pct: float = 0.0
-    budget_gbp: float
+    budget_gbp: float = Field(gt=0)
     priority_areas: list[str] = []
     max_new_flooded_properties: int = 0
     max_downstream_rise_m: float = 0.05

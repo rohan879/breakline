@@ -300,6 +300,7 @@
           "type": "number"
         },
         "budget_gbp": {
+          "exclusiveMinimum": 0,
           "title": "Budget Gbp",
           "type": "number"
         },
@@ -573,6 +574,18 @@
           ],
           "title": "Kind",
           "type": "string"
+        },
+        "template_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Template Id"
         },
         "length_m": {
           "title": "Length M",
@@ -1682,6 +1695,14 @@
           "title": "Polyline Elements",
           "type": "array"
         },
+        "template_elements": {
+          "items": {
+            "$ref": "#/$defs/TemplateElement"
+          },
+          "maxItems": 6,
+          "title": "Template Elements",
+          "type": "array"
+        },
         "rationale": {
           "default": "",
           "title": "Rationale",
@@ -2214,6 +2235,29 @@
         "csi"
       ],
       "title": "SiteSummary",
+      "type": "object"
+    },
+    "TemplateElement": {
+      "additionalProperties": false,
+      "properties": {
+        "template_id": {
+          "pattern": "^\\S(.*\\S)?$",
+          "title": "Template Id",
+          "type": "string"
+        },
+        "crest_raise_m": {
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "multipleOf": 0.1,
+          "title": "Crest Raise M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "template_id",
+        "crest_raise_m"
+      ],
+      "title": "TemplateElement",
       "type": "object"
     },
     "VerificationStarted": {
