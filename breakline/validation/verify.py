@@ -19,7 +19,7 @@ from breakline.contracts import (
     WindowName,
 )
 from breakline.engine import frames
-from breakline.engine.solver import EngineError, simulate
+from breakline.engine.solver import DEFAULT_FRAMES, EngineError, simulate
 from breakline.impacts.metrics import (
     BaselineState,
     baseline_state,
@@ -201,8 +201,13 @@ def _baseline(
 ) -> BaselineState:
     key = (event_id, window, float(uplift_pct))
     if key not in cache:
+        # Same frame sampling as the session pipeline, so the outflow peak matches.
         out = simulate(
-            site, site.events[event_id], window, uplift_pct=uplift_pct, n_frames=0
+            site,
+            site.events[event_id],
+            window,
+            uplift_pct=uplift_pct,
+            n_frames=DEFAULT_FRAMES[window],
         )
         if out.unstable:
             raise EngineError(f"unstable baseline run for {event_id} ({window})")
@@ -244,7 +249,7 @@ def _verify_record(
             record.window,
             dem=compiled.dem,
             uplift_pct=record.climate_uplift_pct,
-            n_frames=0,
+            n_frames=DEFAULT_FRAMES[record.window],
         )
     except (EngineError, ValueError) as exc:
         return [f"re-simulation failed: {exc}"]

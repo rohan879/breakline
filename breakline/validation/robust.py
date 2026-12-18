@@ -19,7 +19,7 @@ from scipy.stats import kendalltau
 from breakline.ai.proposer import canonical_key
 from breakline.contracts import Brief, RunMetrics, RunRecord
 from breakline.engine.batch import simulate_batch
-from breakline.engine.solver import ParamOverrides, RunOutput
+from breakline.engine.solver import DEFAULT_FRAMES, ParamOverrides, RunOutput
 from breakline.impacts.metrics import baseline_state, evaluate
 from breakline.impacts.score import rank_key
 from breakline.schemes.compiler import compile_scheme
@@ -167,7 +167,8 @@ def robust_session(session_dir: Path, top: int = 4) -> dict:
             WINDOW,
             [None, *(item.dem for item in compiled)],
             uplift_pct=brief.climate_uplift_pct,
-            n_frames=0,
+            # Same frame sampling as the session pipeline, so the outflow peak matches.
+            n_frames=DEFAULT_FRAMES[WINDOW],
             overrides=overrides,
         )
         base_out = outputs[0]

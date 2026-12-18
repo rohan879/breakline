@@ -42,7 +42,6 @@ def test_help_lists_all_commands() -> None:
 @pytest.mark.parametrize(
     "args",
     [
-        ["baseline", "nsga", "--brief", "brief.json"],
         ["serve"],
         ["export", "session-1"],
         ["bench", "run", "config.yaml"],

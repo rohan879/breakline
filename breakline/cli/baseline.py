@@ -8,7 +8,7 @@ from pathlib import Path
 
 import typer
 
-from breakline.baselines import manual, random_search, reference
+from breakline.baselines import manual, nsga, random_search, reference
 from breakline.cli._common import not_implemented
 from breakline.config import get_settings
 from breakline.contracts import Brief
@@ -37,7 +37,7 @@ def baseline(
     ),
 ) -> None:
     """Run a baseline and write a session directory."""
-    if method not in {"nothing", "ea", "random", "manual"}:
+    if method not in {"nothing", "ea", "random", "nsga", "manual"}:
         not_implemented()
     brief_model = _load_brief_or_exit(brief)
     try:
@@ -75,6 +75,16 @@ def baseline(
             f"schemes (min {min(attempts)}, median {sorted(attempts)[len(attempts) // 2]}, "
             f"max {max(attempts)})"
         )
+    elif method == "nsga":
+        if sims < 16 or sims % 16 != 0:
+            typer.echo("--sims must be a positive multiple of 16 for nsga", err=True)
+            raise typer.Exit(code=2)
+        path = nsga.run_nsga(site, brief_model, event, root, sims=sims, seed=seed)
+        best = nsga.best_feasible_score(path)
+        if best is None:
+            typer.echo("nsga: no feasible scheme")
+        else:
+            typer.echo(f"nsga: best feasible screen score {best:.4f}")
     else:
         if participant is None:
             typer.echo("manual needs --participant", err=True)

@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 import breakline.validation.robust as robust_module
 from breakline.cli import app
 from breakline.contracts import Brief, RunMetrics, Scheme
-from breakline.engine.solver import ParamOverrides, simulate
+from breakline.engine.solver import DEFAULT_FRAMES, ParamOverrides, simulate
 from breakline.impacts.metrics import baseline_state, evaluate
 from breakline.schemes.compiler import compile_scheme
 from breakline.sites.sitepack import load
@@ -176,7 +176,13 @@ def test_robust_values_match_direct_engine_call() -> None:
     event = site.events[brief.event_id]
     overrides = ParamOverrides(manning_n=0.030, bed_delta_m=-0.4, inflow_scale=0.9)
 
-    base_out = simulate(site, event, "screen", overrides=overrides, n_frames=0)
+    base_out = simulate(
+        site,
+        event,
+        "screen",
+        overrides=overrides,
+        n_frames=DEFAULT_FRAMES["screen"],
+    )
     base = baseline_state(site, base_out)
     record = next(
         json.loads(line)["record"]
@@ -192,7 +198,7 @@ def test_robust_values_match_direct_engine_call() -> None:
         "screen",
         dem=compiled.dem,
         overrides=overrides,
-        n_frames=0,
+        n_frames=DEFAULT_FRAMES["screen"],
     )
     metrics, _ = evaluate(site, brief, compiled, out, base)
 
@@ -203,6 +209,22 @@ def test_robust_values_match_direct_engine_call() -> None:
         == (0.030, -0.4, 0.9)
     )
     assert row["protected"]["west-wall"] == metrics.properties_protected
+
+
+def test_robust_metrics_include_downstream_stage_change(monkeypatch) -> None:
+    captured: list[RunMetrics] = []
+    real_evaluate = robust_module.evaluate
+
+    def recording(site, brief, item, out, base):
+        metrics, diagnostics = real_evaluate(site, brief, item, out, base)
+        captured.append(metrics)
+        return metrics, diagnostics
+
+    monkeypatch.setattr(robust_module, "evaluate", recording)
+    robust_session(FIXTURE, top=1)
+
+    assert len(captured) == 27
+    assert any(metrics.downstream_stage_change_m != 0.0 for metrics in captured)
 
 
 def test_robust_rejects_site_with_nonstandard_manning(monkeypatch) -> None:
