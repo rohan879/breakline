@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import secrets
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -110,8 +111,13 @@ class BaselineSession:
         self._round_records: list[RunRecord] = []
         self._rounds = 0
         self.screen_base: BaselineState | None = None
+        self.screen_record: RunRecord | None = None
 
-    def _complete(
+    @property
+    def screen_scheme(self) -> Scheme | None:
+        return None if self.screen_record is None else self.screen_record.scheme
+
+    def complete(
         self, record: RunRecord, data: bytes | None, round_: int | None
     ) -> RunRecord:
         if data is not None:
@@ -129,13 +135,19 @@ class BaselineSession:
             self._site, self._event, "screen", self._uplift
         )
         self.screen_base = base
-        self._complete(record, data, None)
+        self.screen_record = self.complete(record, data, None)
 
     def begin_round(self, round_: int) -> None:
         self._rounds = max(self._rounds, round_)
         self.writer.emit(RoundStarted(**_STAMP, round=round_))
 
-    def propose(self, round_: int, schemes: list[Scheme]) -> None:
+    def propose(
+        self,
+        round_: int,
+        schemes: list[Scheme],
+        *,
+        parse_errors: list[str] | None = None,
+    ) -> None:
         self.writer.emit(
             ProposalsReceived(
                 **_STAMP,
@@ -143,14 +155,15 @@ class BaselineSession:
                 strategist=self._arm.arm_id,
                 call=None,
                 schemes=schemes,
+                parse_errors=parse_errors or [],
             )
         )
 
-    def run_schemes(
+    def evaluate(
         self, round_: int, schemes: list[Scheme], run_ids: list[str]
-    ) -> list[RunRecord]:
+    ) -> Iterator[RunRecord]:
+        """Evaluate screen-window schemes, yielding records as they complete."""
         assert self.screen_base is not None
-        records: list[RunRecord] = []
         for record, data in evaluate_schemes(
             self._site,
             self._brief,
@@ -161,9 +174,14 @@ class BaselineSession:
             run_ids=run_ids,
             uplift_pct=self._uplift,
         ):
-            records.append(self._complete(record, data, round_))
-        self._round_records.extend(records)
-        return records
+            record = self.complete(record, data, round_)
+            self._round_records.append(record)
+            yield record
+
+    def run_schemes(
+        self, round_: int, schemes: list[Scheme], run_ids: list[str]
+    ) -> list[RunRecord]:
+        return list(self.evaluate(round_, schemes, run_ids))
 
     def end_round(self, round_: int, records: list[RunRecord]) -> None:
         """Emit round.completed with the best feasible screen run so far."""
@@ -212,7 +230,7 @@ class BaselineSession:
             self._site, self._event, "full", self._uplift
         )
         record = record.model_copy(update={"run_id": "v-b-nothing"})
-        self._complete(record, data, None)
+        self.complete(record, data, None)
         verified: list[RunRecord] = []
         if chosen:
             for record, data in evaluate_schemes(
@@ -225,7 +243,7 @@ class BaselineSession:
                 run_ids=verify_ids,
                 uplift_pct=self._uplift,
             ):
-                verified.append(self._complete(record, data, None))
+                verified.append(self.complete(record, data, None))
         return [record.run_id for record in _ranked(verified)]
 
     def finish(self, shortlist: list[str]) -> None:

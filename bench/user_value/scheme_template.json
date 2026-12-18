@@ -1,0 +1,27 @@
+{
+  "scheme_id": "user-template",
+  "label": "My scheme",
+  "bank_elements": [
+    {
+      "kind": "wall",
+      "bank": "left",
+      "setback_m": 0,
+      "from_ch_m": 140.0,
+      "to_ch_m": 180.0,
+      "crest_m_aod": 20.5
+    }
+  ],
+  "polyline_elements": [
+    {
+      "kind": "embankment",
+      "coords": [[284.0, 200.0], [284.0, 120.0]],
+      "crest_m_aod": 19.0,
+      "source": "user",
+      "ref": null
+    }
+  ],
+  "rationale": "",
+  "origin": {
+    "kind": "user"
+  }
+}

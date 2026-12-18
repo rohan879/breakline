@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import typer
 
-from breakline.baselines import random_search, reference
+from breakline.baselines import manual, random_search, reference
 from breakline.cli._common import not_implemented
 from breakline.config import get_settings
 from breakline.contracts import Brief
@@ -36,7 +37,7 @@ def baseline(
     ),
 ) -> None:
     """Run a baseline and write a session directory."""
-    if method not in {"nothing", "ea", "random"}:
+    if method not in {"nothing", "ea", "random", "manual"}:
         not_implemented()
     brief_model = _load_brief_or_exit(brief)
     try:
@@ -60,7 +61,7 @@ def baseline(
                 typer.echo(f"--before must be a year: {before}", err=True)
                 raise typer.Exit(code=2)
         path = reference.run_ea(site, brief_model, event, root, before=before_year)
-    else:
+    elif method == "random":
         if sims < 1:
             typer.echo("--sims must be >= 1", err=True)
             raise typer.Exit(code=2)
@@ -73,5 +74,18 @@ def baseline(
             f"sampler: {sampler['total_attempts']} attempts for {len(attempts)} "
             f"schemes (min {min(attempts)}, median {sorted(attempts)[len(attempts) // 2]}, "
             f"max {max(attempts)})"
+        )
+    else:
+        if participant is None:
+            typer.echo("manual needs --participant", err=True)
+            raise typer.Exit(code=2)
+        path = manual.run_manual(
+            site,
+            brief_model,
+            event,
+            root,
+            sys.stdin,
+            participant=participant,
+            echo=typer.echo,
         )
     typer.echo(f"wrote {path}")
