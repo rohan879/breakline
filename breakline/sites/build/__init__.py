@@ -14,6 +14,7 @@ from shapely.geometry import mapping, shape
 from breakline.contracts import (
     BankInfo,
     ClimateAllowance,
+    EdgeBoundary,
     GaugeInfo,
     GridSpec,
 )
@@ -92,6 +93,19 @@ def _read_area_polygons(path: Path) -> list[tuple[str, object]]:
         (feature["properties"]["id"], shape(feature["geometry"]))
         for feature in document.get("features", [])
     ]
+
+
+def site_boundaries(cfg: SiteConfig, channel: np.ndarray) -> list[EdgeBoundary]:
+    """Edge boundaries for a site config (SITES §4.13; free edges use initial_slope, §6)."""
+    return compute_boundaries(
+        channel,
+        flow_axis=cfg.flow_axis,
+        inflow_edge=cfg.boundaries.inflow_edge,
+        outflow_edge=cfg.boundaries.outflow_edge,
+        outflow_kind=cfg.boundaries.outflow_kind,
+        outflow_pad_cells=cfg.boundaries.outflow_pad_cells,
+        free_slope=cfg.initial_slope,
+    )
 
 
 def build(
@@ -249,14 +263,7 @@ def build(
         ],
     }
     buildings_geojson = {"type": "FeatureCollection", "features": building_features}
-    boundaries = compute_boundaries(
-        channel,
-        flow_axis=cfg.flow_axis,
-        inflow_edge=cfg.boundaries.inflow_edge,
-        outflow_edge=cfg.boundaries.outflow_edge,
-        outflow_kind=cfg.boundaries.outflow_kind,
-        outflow_pad_cells=cfg.boundaries.outflow_pad_cells,
-    )
+    boundaries = site_boundaries(cfg, channel)
     manifest = build_manifest(
         site_id=cfg.site_id,
         name=cfg.name,

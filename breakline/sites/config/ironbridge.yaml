@@ -1,0 +1,51 @@
+# breakline/sites/config/ironbridge.yaml
+site_id: ironbridge
+name: Ironbridge
+river: River Severn
+bbox: [366000, 302800, 368600, 304200] # x0, y0, x1, y1 (EPSG:27700); river enters W, leaves E, town inside
+dx: 8
+render_dx: 2
+flow_axis: WE # river runs W->E through the gorge; banks traced per column (SITES §4.4)
+os_tile: SJ
+gauge:
+  station_id: "2134"
+  name: Buildwas
+  level_measure: 57e8d163-310e-4d4c-a0f2-86055cc91da0-level-i-900-m-qualified
+  flow_measure: 57e8d163-310e-4d4c-a0f2-86055cc91da0-flow-i-900-m3s-qualified
+  xy: null # null = take from station metadata (364555, 304405, upstream of the grid)
+  level_datum_m_aod: 36.0 # EA flood-monitoring stageScale.datum for station 2134
+channel:
+  max_z: 38.5 # LiDAR water surface below this = channel candidate (3.1% of grid)
+  keep: largest_component # one component touches both the W and E edges
+  row_window_m: 0
+  bed_depth_m: 1.6
+boundaries:
+  inflow_edge: W # channel cells on col 0 (rows 42-48)
+  outflow_edge: E # channel cells on last col (rows 135-139)
+  outflow_kind: free # no downstream gauge; free_slope = initial_slope
+  outflow_pad_cells: 0
+  floodplain_edges: wall
+manning_n: 0.035
+initial_slope: 5.96e-4 # 1.55 m over 2592 m (LiDAR water surface fit, r2 0.88)
+active_max_z: 45.0
+max_depth_m: 12.0
+dt_s: 0.35 # 0.5*dx/sqrt(g*max_depth_m) = 0.369, rounded down to 0.05 (ENGINE §4)
+setbacks_m: [0, 16, 32, 64, 96]
+screen_hours: 6
+events:
+  nov2000: {label: "November 2000", search: ["2000-10-28", "2000-11-12"], validate: auto}
+  feb2020: {label: "February 2020", search: ["2020-02-12", "2020-03-05"], validate: auto}
+default_event: nov2000
+climate_allowances: # Severn Middle Worcestershire (EA point query, 2026-12-19; SITES §6)
+  - {label: "2050s central", uplift_pct: 15}
+  - {label: "2050s higher central", uplift_pct: 21}
+  - {label: "2050s upper end", uplift_pct: 38}
+  - {label: "2080s central", uplift_pct: 30}
+  - {label: "2080s higher central", uplift_pct: 40}
+  - {label: "2080s upper end", uplift_pct: 67}
+ea_crest_fallback_m_aod: 42.5 # median of the recorded crests (45.82, 42.5, 41.95)
+limitations:
+  - "Unvalidated second site: only the Nov 2000 outline matches; no calibration is fitted."
+  - "Gauge level datum (36.0 m AOD) is the EA flood-monitoring stageScale.datum for station 2134; the Feb 2020 event has no recorded outline."
+  - "Defence assets 143094 and 143096 have no recorded crest: fallback 42.5 m AOD (median of the recorded crests)."
+  - "Property counts are OS Open UPRN points inside buildings and include some non-dwellings."

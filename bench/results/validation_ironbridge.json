@@ -1,0 +1,36 @@
+{
+  "site_id": "ironbridge",
+  "primary_event": "nov2000",
+  "windows": {
+    "full": {
+      "events": [
+        {
+          "event_id": "nov2000",
+          "csi": 0.5165476963011032,
+          "hit_rate": 0.9165227403569373,
+          "false_alarm_ratio": 0.45795028941096355,
+          "bias": 1.690846286701209,
+          "gauge_peak_error_m": null,
+          "mass_error_pct": 0.00012022299843962843,
+          "plane_csi": 0.5781544256120528,
+          "overlay_png": "evidence/validation_ironbridge_nov2000.png"
+        }
+      ]
+    },
+    "screen": {
+      "events": [
+        {
+          "event_id": "nov2000",
+          "csi": 0.5165476963011032,
+          "hit_rate": 0.9165227403569373,
+          "false_alarm_ratio": 0.45795028941096355,
+          "bias": 1.690846286701209,
+          "gauge_peak_error_m": null,
+          "mass_error_pct": 0.015768508533980184,
+          "plane_csi": 0.5781544256120528,
+          "overlay_png": "evidence/validation_ironbridge_nov2000.png"
+        }
+      ]
+    }
+  }
+}

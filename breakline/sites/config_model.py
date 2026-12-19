@@ -71,7 +71,7 @@ class SiteConfig(Model):
     channel: ChannelConfig
     boundaries: BoundariesConfig
     manning_n: float = Field(gt=0)
-    initial_slope: float
+    initial_slope: float = Field(gt=0, allow_inf_nan=False)
     active_max_z: float
     max_depth_m: float
     dt_s: float = Field(gt=0)

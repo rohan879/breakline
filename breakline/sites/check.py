@@ -317,6 +317,25 @@ def _check_boundaries(pack: SitePack) -> None:
                 f"manifest: inflow boundary {edge} [{boundary.start}, {boundary.end}] "
                 "includes non-channel cells",
             )
+        if boundary.kind == "free":
+            # SITES §6: free_slope = initial_slope (no downstream gauge).
+            _require(
+                boundary.free_slope is not None
+                and math.isfinite(boundary.free_slope)
+                and boundary.free_slope > 0
+                and math.isclose(
+                    boundary.free_slope, pack.manifest.initial_slope, rel_tol=1e-9
+                ),
+                f"manifest: free boundary {edge} [{boundary.start}, {boundary.end}] "
+                f"free_slope {boundary.free_slope} must be positive and equal "
+                f"initial_slope {pack.manifest.initial_slope}",
+            )
+        else:
+            _require(
+                boundary.free_slope is None,
+                f"manifest: {boundary.kind} boundary {edge} "
+                f"[{boundary.start}, {boundary.end}] must not set free_slope",
+            )
 
 
 def _check_events(pack_dir: Path, pack: SitePack) -> None:

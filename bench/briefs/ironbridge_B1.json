@@ -1,0 +1,12 @@
+{
+  "site_id": "ironbridge",
+  "event_id": "nov2000",
+  "climate_uplift_pct": 0,
+  "budget_gbp": 15000000,
+  "priority_areas": [
+    "wharfage",
+    "town_centre"
+  ],
+  "max_new_flooded_properties": 0,
+  "max_downstream_rise_m": 0.05
+}
