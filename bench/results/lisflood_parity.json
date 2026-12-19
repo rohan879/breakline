@@ -1,0 +1,154 @@
+{
+  "site_id": "bewdley",
+  "event_id": "nov2000",
+  "window_s": [
+    136800.0,
+    144000.0
+  ],
+  "threshold_m": 0.1,
+  "mask": "outside the site channel mask",
+  "max_window_s": [
+    3600.0,
+    7200.0
+  ],
+  "max_window_note": "both maxima cover the hour after the 3600 s warm-up: the engine's out_max_h is a running max over every step from 3600 s (ENGINE \u00a72.5); LISFLOOD-FP is the elementwise max of its depth snapshots every 60 s from 3600 s to 7200 s",
+  "session_id": "bewdley-random-20261219T065939-2714",
+  "scheme_selection": "round 1 (16 schemes)",
+  "engine_version": "breakline-engine 0.0.1",
+  "lisflood": {
+    "commit": "46e5991993d09c8ca1b0eeac3ce99e8e19cd6df1",
+    "version": "LISFLOOD-FP version 8.1.0 (double)",
+    "binary": "/tmp/claude-1000/s/121593673124/scratchpad/spike-run/build/lisflood",
+    "parameters": {
+      "initial_tstep": 2,
+      "massint": 300,
+      "saveint": 60,
+      "cfl": 0.45,
+      "theta": 0.9
+    }
+  },
+  "host": {
+    "os": "Linux-7.3.8-x86_64-with-glibc2.44",
+    "cores": 24
+  },
+  "schemes": [
+    {
+      "scheme_id": "x0000",
+      "iou": 1.0,
+      "depth_mae_m": 0.000617,
+      "engine_wet_m2": 226944.0,
+      "lisflood_wet_m2": 226944.0
+    },
+    {
+      "scheme_id": "x0001",
+      "iou": 0.99918,
+      "depth_mae_m": 0.002343,
+      "engine_wet_m2": 234048.0,
+      "lisflood_wet_m2": 233856.0
+    },
+    {
+      "scheme_id": "x0002",
+      "iou": 0.998933,
+      "depth_mae_m": 0.00267,
+      "engine_wet_m2": 239872.0,
+      "lisflood_wet_m2": 239616.0
+    },
+    {
+      "scheme_id": "x0003",
+      "iou": 0.999468,
+      "depth_mae_m": 0.000842,
+      "engine_wet_m2": 240576.0,
+      "lisflood_wet_m2": 240704.0
+    },
+    {
+      "scheme_id": "x0004",
+      "iou": 0.999732,
+      "depth_mae_m": 0.002606,
+      "engine_wet_m2": 238656.0,
+      "lisflood_wet_m2": 238592.0
+    },
+    {
+      "scheme_id": "x0005",
+      "iou": 1.0,
+      "depth_mae_m": 0.000614,
+      "engine_wet_m2": 226944.0,
+      "lisflood_wet_m2": 226944.0
+    },
+    {
+      "scheme_id": "x0006",
+      "iou": 0.999468,
+      "depth_mae_m": 0.000842,
+      "engine_wet_m2": 240576.0,
+      "lisflood_wet_m2": 240704.0
+    },
+    {
+      "scheme_id": "x0007",
+      "iou": 0.999462,
+      "depth_mae_m": 0.002637,
+      "engine_wet_m2": 237824.0,
+      "lisflood_wet_m2": 237696.0
+    },
+    {
+      "scheme_id": "x0008",
+      "iou": 0.999463,
+      "depth_mae_m": 0.00257,
+      "engine_wet_m2": 238464.0,
+      "lisflood_wet_m2": 238336.0
+    },
+    {
+      "scheme_id": "x0009",
+      "iou": 0.999205,
+      "depth_mae_m": 0.000981,
+      "engine_wet_m2": 241216.0,
+      "lisflood_wet_m2": 241408.0
+    },
+    {
+      "scheme_id": "x0010",
+      "iou": 0.999198,
+      "depth_mae_m": 0.002659,
+      "engine_wet_m2": 239488.0,
+      "lisflood_wet_m2": 239296.0
+    },
+    {
+      "scheme_id": "x0011",
+      "iou": 0.999198,
+      "depth_mae_m": 0.002659,
+      "engine_wet_m2": 239488.0,
+      "lisflood_wet_m2": 239296.0
+    },
+    {
+      "scheme_id": "x0012",
+      "iou": 0.999465,
+      "depth_mae_m": 0.002671,
+      "engine_wet_m2": 239360.0,
+      "lisflood_wet_m2": 239232.0
+    },
+    {
+      "scheme_id": "x0013",
+      "iou": 0.999467,
+      "depth_mae_m": 0.002276,
+      "engine_wet_m2": 240064.0,
+      "lisflood_wet_m2": 239936.0
+    },
+    {
+      "scheme_id": "x0014",
+      "iou": 0.999466,
+      "depth_mae_m": 0.002588,
+      "engine_wet_m2": 239872.0,
+      "lisflood_wet_m2": 239744.0
+    },
+    {
+      "scheme_id": "x0015",
+      "iou": 1.0,
+      "depth_mae_m": 0.000606,
+      "engine_wet_m2": 226944.0,
+      "lisflood_wet_m2": 226944.0
+    }
+  ],
+  "iou_min": 0.998933,
+  "iou_median": 0.9994655,
+  "iou_max": 1.0,
+  "depth_mae_mean_m": 0.001886,
+  "pass_iou": 0.99,
+  "pass": true
+}
