@@ -42,7 +42,6 @@ def test_help_lists_all_commands() -> None:
 @pytest.mark.parametrize(
     "args",
     [
-        ["serve"],
         ["export", "session-1"],
         ["bench", "run", "config.yaml"],
         ["bench", "report"],
@@ -53,6 +52,19 @@ def test_every_command_is_a_stub(args: list[str]) -> None:
 
     assert result.exit_code == 2, result.output
     assert "not implemented" in result.output
+
+
+def test_serve_starts_the_api(monkeypatch):
+    calls = []
+
+    def fake_run(app_name, host="127.0.0.1", port=8000):
+        calls.append((app_name, host, port))
+
+    monkeypatch.setattr(session_cli.uvicorn, "run", fake_run)
+    result = runner.invoke(app, ["serve", "--port", "8001"])
+
+    assert result.exit_code == 0, result.output
+    assert calls == [("breakline.api.app:app", "127.0.0.1", 8001)]
 
 
 @pytest.mark.parametrize(

@@ -486,6 +486,8 @@ async def run_session(
     store: Path,
     *,
     cancelled: Callable[[], bool] = lambda: False,
+    info: SessionInfo | None = None,
+    started: Callable[[], None] | None = None,
 ) -> str:
     """Write a replay to the sessions root and return its ID, even on recorded failures."""
     settings = get_settings()
@@ -506,17 +508,20 @@ async def run_session(
         c.isalnum() or c in "_-" for c in request.brief.site_id
     ):
         raise ValueError("invalid site ID")
-    info = SessionInfo(
-        session_id=uuid4().hex,
-        created_utc=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
-        site_id=request.brief.site_id,
-        brief=request.brief,
-        arm=arm,
-        status="running",
-        title=request.title,
-    )
+    if info is None:
+        info = SessionInfo(
+            session_id=uuid4().hex,
+            created_utc=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            site_id=request.brief.site_id,
+            brief=request.brief,
+            arm=arm,
+            status="running",
+            title=request.title,
+        )
     writer = SessionWriter(store, info)
     writer.emit(SessionStarted(**_STAMP, session=info))
+    if started is not None:
+        started()
     try:
         with ThreadPoolExecutor(max_workers=max(1, settings.sim_workers)) as pool:
             await _Session(info, writer, pool).run(cancelled)

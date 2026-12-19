@@ -6,6 +6,7 @@ import asyncio
 from pathlib import Path
 
 import typer
+import uvicorn
 
 from breakline.ai.clients import ConfigError, require_provider_key
 from breakline.cli._common import not_implemented
@@ -51,7 +52,7 @@ def run(
 
 def serve(port: int = typer.Option(8000, "--port", help="Port to listen on.")) -> None:
     """Start the API server."""
-    not_implemented()
+    uvicorn.run("breakline.api.app:app", host="127.0.0.1", port=port)
 
 
 def export(
