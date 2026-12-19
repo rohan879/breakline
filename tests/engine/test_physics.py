@@ -145,6 +145,113 @@ def test_lake_at_rest() -> None:
     assert np.max(res.max_h - h0) < 1e-4
 
 
+def test_warmup_excludes_startup_spike() -> None:
+    # High channel beside a dry floodplain: the cold start (zero flux, zero
+    # drag on step 0) sends a spike onto the bank cell within seconds. Running
+    # maxima start after the 1 h warm-up and are not seeded with h0 (ENGINE §2.5).
+    rows, cols = 12, 16
+    dem = np.ones((rows, cols), dtype=np.float32)
+    dem[:, 7:9] = 0.0  # channel at 0 m, floodplain at 1 m
+    h0 = np.zeros((rows, cols), dtype=np.float32)
+    h0[:, 7:9] = 4.0  # surface 4 m above the dry floodplain
+    dt = 0.2
+    warm_steps = round(3600.0 / dt)
+
+    # A window shorter than the warm-up has no running maximum, while its
+    # frames still show the bank-cell spike.
+    short = run(
+        dem,
+        h0,
+        dx=8.0,
+        dt=dt,
+        steps=60,
+        active_max_z=100.0,
+        n_frames=60,
+        frame_every=1,
+    )
+    assert short.code == 0 and short.frames is not None
+    assert short.max_h.max() == 0.0
+    bank_spike = float(short.frames[:, 0, 6].max())
+    assert bank_spike > 1.5
+
+    steps = warm_steps + 3000  # 10 min past the warm-up: settled
+    frame_every = 500  # 100 s
+    n_frames = steps // frame_every
+    res = run(
+        dem,
+        h0,
+        dx=8.0,
+        dt=dt,
+        steps=steps,
+        active_max_z=100.0,
+        n_frames=n_frames,
+        frame_every=frame_every,
+    )
+    assert res.code == 0 and res.frames is not None
+    times = np.array([(i + 1) * frame_every * dt for i in range(n_frames)])
+    pre = res.frames[times <= 3600.0].max()
+    post = res.frames[times > 3600.0].max()
+    assert float(pre) > float(res.max_h.max())  # startup overshoot excluded
+    assert res.max_h.max() < bank_spike
+    assert np.isclose(res.max_h.max(), float(post), rtol=0, atol=1e-6)
+    assert np.isclose(res.stats[2], float(res.max_h.max()), rtol=0, atol=1e-6)
+
+
+def test_warmup_cutoff_excludes_step_just_before_one_hour() -> None:
+    # Depth and downstream-stage peaks sit on the last step before the 1 h
+    # cutoff (it = warm_steps - 1, ending at 3600.0 s) and again after it.
+    # Only the post-cutoff peaks may be reported (ENGINE §2.5).
+    dt = 0.2
+    warm_steps = round(3600.0 / dt)
+    rows = cols = 4
+    dem = np.zeros((rows, cols), dtype=np.float32)
+    h0 = np.zeros((rows, cols), dtype=np.float32)
+    steps = warm_steps + 200
+    q = np.zeros(steps, dtype=np.float32)
+    q[warm_steps - 20 : warm_steps] = 2.0  # depth peaks at step warm_steps - 1
+    stage = np.zeros(steps, dtype=np.float32)
+    stage[warm_steps - 1] = 5.0
+    stage[warm_steps + 50] = 2.0
+    res = run(
+        dem,
+        h0,
+        [_edge(N, 0, cols, INFLOW), _edge(S, 0, cols, STAGE)],
+        inflow_q=q,
+        stage=stage,
+        dx=10.0,
+        dt=dt,
+        steps=steps,
+        active_max_z=100.0,
+        n_frames=steps,
+        frame_every=1,
+    )
+    assert res.code == 0 and res.frames is not None
+    frame_max = res.frames.reshape(steps, -1).max(axis=1)
+    assert frame_max[warm_steps - 1] > frame_max[warm_steps:].max() + 0.01
+    assert np.isclose(
+        res.max_h.max(), float(frame_max[warm_steps:].max()), rtol=0, atol=1e-6
+    )
+    assert np.isclose(res.stats[2], float(res.max_h.max()), rtol=0, atol=1e-6)
+    assert res.stats[3] == 2.0  # the 5.0 m stage at warm_steps - 1 is excluded
+
+
+@pytest.mark.parametrize("dt", [1e-6, 1e-16])
+def test_tiny_dt_warmup_does_not_overflow(dt: float) -> None:
+    # 3600 / dt exceeds LLONG_MAX for tiny dt; warm_steps clamps to the window
+    # length before rounding, so a one-step window has no running maximum.
+    res = run(
+        np.zeros((4, 4), dtype=np.float32),
+        np.ones((4, 4), dtype=np.float32),
+        dx=10.0,
+        dt=dt,
+        steps=1,
+        active_max_z=100.0,
+    )
+    assert res.code == 0
+    assert res.max_h.max() == 0.0
+    assert res.stats[2] == 0.0
+
+
 def test_closed_box_inflow_volume() -> None:
     rows = cols = 12
     dem = np.zeros((rows, cols), dtype=np.float32)
@@ -179,39 +286,33 @@ def test_rotation(turns: int) -> None:
     h0 = np.zeros((n, n), dtype=np.float32)
     h0[4:9, 2:6] = 0.4
     edges = [(N, 3, 8, INFLOW, 0.0), (S, 9, 13, FREE, 0.001)]
-    q = np.full(40, 0.01, dtype=np.float32)
-
-    base = run(
-        dem,
-        h0,
-        [_edge(e, s, t, k, sl) for e, s, t, k, sl in edges],
+    # Four simulated seconds: the frames are non-zero while the running maxima
+    # are still inside the warm-up, so compare frames (ENGINE §8, 1e-4 m).
+    steps = 40
+    q = np.full(steps, 0.01, dtype=np.float32)
+    kw = dict(
         inflow_q=q,
         dx=10.0,
         dt=0.1,
-        steps=40,
+        steps=steps,
         active_max_z=100.0,
+        n_frames=steps,
+        frame_every=1,
     )
-    assert base.code == 0
+
+    base = run(dem, h0, [_edge(e, s, t, k, sl) for e, s, t, k, sl in edges], **kw)
+    assert base.code == 0 and base.frames is not None
+    assert base.frames.max() > 0.0
 
     for _ in range(turns):
         dem = _rot_cw(dem)
         h0 = _rot_cw(h0)
         edges = [(*_rotate_edge(e, s, t, n), k, sl) for e, s, t, k, sl in edges]
-    res = run(
-        dem,
-        h0,
-        [_edge(e, s, t, k, sl) for e, s, t, k, sl in edges],
-        inflow_q=q,
-        dx=10.0,
-        dt=0.1,
-        steps=40,
-        active_max_z=100.0,
-    )
-    assert res.code == 0
-    expected = np.rot90(base.max_h, k=-turns)
-    assert np.max(np.abs(res.max_h - expected)) < 1e-4
+    res = run(dem, h0, [_edge(e, s, t, k, sl) for e, s, t, k, sl in edges], **kw)
+    assert res.code == 0 and res.frames is not None
+    expected = np.rot90(base.frames, k=-turns, axes=(1, 2))
+    assert np.max(np.abs(res.frames - expected)) < 1e-4
     assert np.isclose(res.stats[1], base.stats[1], rtol=1e-6)
-    assert np.isclose(res.stats[2], base.stats[2], rtol=1e-5)
 
 
 def test_wall_blocks_flow() -> None:
@@ -222,7 +323,7 @@ def test_wall_blocks_flow() -> None:
     dem = base.copy()
     dem[wall_row, :] = 50.0
     h0 = np.zeros((rows, cols), dtype=np.float32)
-    steps = 3000
+    steps = 20000  # 4000 s: past the 1 h warm-up
     kw = dict(
         inflow_q=np.full(steps, 0.05, dtype=np.float32),
         dx=10.0,
@@ -248,7 +349,7 @@ def test_diagonal_wall_no_leak() -> None:
     idx = np.arange(n)
     dem[idx, idx] = 50.0
     h0 = np.zeros((n, n), dtype=np.float32)
-    steps = 5000
+    steps = 20000  # 4000 s: past the 1 h warm-up
     kw = dict(
         inflow_q=np.full(steps, 0.05, dtype=np.float32),
         dx=10.0,
@@ -276,8 +377,8 @@ def test_cells_above_active_max_z_are_walls() -> None:
     dem = np.full((rows, cols), 9.8, dtype=np.float32)
     dem[4, :] = 10.1
     h0 = np.zeros((rows, cols), dtype=np.float32)
-    h0[3, :] = 0.5  # surface 10.3 m, above the 10.1 m row
-    res = run(dem, h0, dx=10.0, dt=0.1, steps=10, active_max_z=10.0)
+    h0[:4, :] = 0.5  # surface 10.3 m over the live rows, above the 10.1 m row
+    res = run(dem, h0, dx=10.0, dt=0.5, steps=8000, active_max_z=10.0)
     assert res.code == 0
     assert res.max_h[4:].max() == 0.0
     assert res.max_h[3].max() > 0.4
@@ -291,10 +392,11 @@ def test_high_elevation_inactive_row_is_a_wall() -> None:
     dem = np.full((rows, cols), 999.8, dtype=np.float32)
     dem[4, :] = 1000.1
     h0 = np.zeros((rows, cols), dtype=np.float32)
-    h0[3, :] = 0.5  # surface 1000.3 m, above the 1000.1 m row
-    res = run(dem, h0, dx=10.0, dt=0.1, steps=10, active_max_z=1000.0)
+    h0[:4, :] = 0.5  # surface 1000.3 m over the live rows, above the row
+    res = run(dem, h0, dx=10.0, dt=0.5, steps=8000, active_max_z=1000.0)
     assert res.code == 0
     assert res.max_h[4:].max() == 0.0
+    assert res.max_h[3].max() > 0.4
     assert abs(res.stats[0]) < 1e-4
 
 
@@ -303,9 +405,10 @@ def test_isolated_cell_above_active_max_z_stays_dry() -> None:
     dem = np.full((rows, cols), 9.8, dtype=np.float32)
     dem[2, 2] = 10.1
     h0 = np.full((rows, cols), 0.5, dtype=np.float32)
-    res = run(dem, h0, dx=10.0, dt=0.1, steps=10, active_max_z=10.0)
+    res = run(dem, h0, dx=10.0, dt=0.5, steps=8000, active_max_z=10.0)
     assert res.code == 0
     assert res.max_h[2, 2] == 0.0
+    assert res.max_h[0, 0] > 0.4
     assert abs(res.stats[0]) < 1e-3
 
 
@@ -327,10 +430,13 @@ def test_inflow_enters_dry_high_cells() -> None:
         dt=dt,
         steps=steps,
         active_max_z=100.0,
+        n_frames=1,
+        frame_every=steps,
     )
-    assert res.code == 0
-    assert res.max_h[0, 1] > 0.0 and res.max_h[0, 3] > 0.0
-    assert res.max_h[0, 0] == 0.0 and res.max_h[0, 4] == 0.0
+    assert res.code == 0 and res.frames is not None
+    assert res.max_h.max() == 0.0  # inside the 1 h warm-up
+    assert res.frames[0][0, 1] > 0.0 and res.frames[0][0, 3] > 0.0
+    assert res.frames[0][0, 0] == 0.0 and res.frames[0][0, 4] == 0.0
 
     # A stage edge below the dry ground level adds nothing.
     stage = np.full(steps, 19.0, dtype=np.float32)
@@ -343,8 +449,11 @@ def test_inflow_enters_dry_high_cells() -> None:
         dt=dt,
         steps=steps,
         active_max_z=100.0,
+        n_frames=1,
+        frame_every=steps,
     )
-    assert res_stage.code == 0
+    assert res_stage.code == 0 and res_stage.frames is not None
+    assert res_stage.frames[0].max() == 0.0
     assert res_stage.max_h.max() == 0.0
 
 
@@ -361,7 +470,7 @@ def test_frames_match_cumulative_inflow_at_snapshots() -> None:
     rows = cols = 8
     dem = np.zeros((rows, cols), dtype=np.float32)
     h0 = np.zeros((rows, cols), dtype=np.float32)
-    q, dx, dt, steps = 0.02, 10.0, 0.1, 25
+    q, dx, dt, steps = 0.02, 10.0, 0.1, 40000  # 4000 s: past the 1 h warm-up
     res = run(
         dem,
         h0,
@@ -383,7 +492,7 @@ def test_frames_match_cumulative_inflow_at_snapshots() -> None:
         expected = q * (6 - 2) * n_steps * dt * dx
         stored = float(res.frames[i].astype(np.float64).sum()) * dx * dx
         assert np.isclose(stored, expected, rtol=1e-4)
-    # Step 25 lies beyond the last snapshot (step 20).
+    # Steps after the warm-up lie beyond the last snapshot (step 20).
     assert res.max_h.max() > res.frames[1].max()
 
 
@@ -395,14 +504,14 @@ def test_stage_edge_signs(edge: int) -> None:
     rows = cols = 10
     dem = np.zeros((rows, cols), dtype=np.float32)
     h0 = np.full((rows, cols), 0.3, dtype=np.float32)
-    steps = 30
+    steps = 8000  # 4000 s at dt=0.5: past the 1 h warm-up
     hi = run(
         dem,
         h0,
         [_edge(edge, 2, 6, STAGE)],
         stage=np.full(steps, 0.8, dtype=np.float32),
         dx=10.0,
-        dt=0.1,
+        dt=0.5,
         steps=steps,
         active_max_z=100.0,
         n_frames=1,
@@ -419,7 +528,7 @@ def test_stage_edge_signs(edge: int) -> None:
         [_edge(edge, 2, 6, STAGE)],
         stage=np.full(steps, 0.05, dtype=np.float32),
         dx=10.0,
-        dt=0.1,
+        dt=0.5,
         steps=steps,
         active_max_z=100.0,
         n_frames=1,
@@ -434,7 +543,7 @@ def test_outflow_and_mass_balance() -> None:
     rows = cols = 10
     dem = np.zeros((rows, cols), dtype=np.float32)
     h0 = np.full((rows, cols), 0.5, dtype=np.float32)
-    dx, dt, steps, frame_every, n_frames = 10.0, 0.1, 100, 25, 4
+    dx, dt, steps, frame_every, n_frames = 10.0, 0.5, 8000, 2000, 4
     q = 0.01
     res = run(
         dem,
@@ -466,16 +575,18 @@ def test_outflow_and_mass_balance() -> None:
 
 def test_free_edge_downstream_stage_stat() -> None:
     rows = cols = 6
-    dem = np.zeros((rows, cols), dtype=np.float32)
-    h0 = np.full((rows, cols), 0.5, dtype=np.float32)
+    # Dry ground at 0.5 m: the free edge reads a - free_slope*dx and adds no
+    # water, so the stage is steady across the warm-up.
+    dem = np.full((rows, cols), 0.5, dtype=np.float32)
+    h0 = np.zeros((rows, cols), dtype=np.float32)
     dx = 10.0
     res = run(
         dem,
         h0,
         [_edge(S, 1, 5, FREE, free_slope=0.001)],
         dx=dx,
-        dt=0.1,
-        steps=20,
+        dt=0.5,
+        steps=8000,
         active_max_z=100.0,
     )
     assert res.code == 0

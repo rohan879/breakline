@@ -76,7 +76,7 @@ class SiteConfig(Model):
     max_depth_m: float
     dt_s: float = Field(gt=0)
     setbacks_m: list[int]
-    screen_hours: float = Field(gt=1)
+    screen_hours: float = Field(gt=2)
     events: dict[str, EventConfig]
     default_event: str
     climate_allowances: list[ClimateAllowanceConfig]

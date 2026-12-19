@@ -16,6 +16,10 @@ from breakline.sites.sitepack import SitePack
 EDGE_IDS = {"N": 0, "S": 1, "E": 2, "W": 3}
 KIND_IDS = {"inflow": 0, "stage": 1, "free": 2}
 DEFAULT_FRAMES = {"screen": 12, "full": 48}
+# Running maxima start after this warm-up (ENGINE §2.5); a window must be at
+# least 2x it or the kernel returns all-zero maxima.
+WARMUP_S = 3600.0
+MIN_WINDOW_S = 2 * WARMUP_S
 
 
 class EngineError(RuntimeError):
@@ -118,6 +122,11 @@ def prepare_inputs(
     manifest = site.manifest
     grid = manifest.grid
     w = event.screen_window if window == "screen" else event.full_window
+    if w.end_s - w.start_s < MIN_WINDOW_S:
+        raise ValueError(
+            f"window [{w.start_s}, {w.end_s}] s is shorter than 2x the "
+            f"{WARMUP_S:g} s warm-up ({MIN_WINDOW_S:g} s)"
+        )
     dt = float(manifest.dt_s)
     steps = int(round((w.end_s - w.start_s) / dt))
     if steps <= 0:

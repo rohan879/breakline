@@ -25,9 +25,12 @@ int32_t bl_run(const bl_params *p, const bl_edge *edges,
                const float *h0,        /* rows*cols initial depth */
                const float *inflow_q,  /* steps: unit discharge m2/s for inflow edges */
                const float *stage,     /* steps: water level m AOD for stage edges (may be NULL if none) */
-               float *out_max_h,       /* rows*cols */
+               float *out_max_h,       /* rows*cols: max depth m over steps after the 1 h warm-up, not seeded with h0 */
                float *out_frames,      /* n_frames*rows*cols */
                float *out_outflow,     /* n_frames: mean outflow m3/s over each frame interval */
-               double *out_stats);     /* [0] mass error m3, [1] inflow volume m3, [2] max depth m, [3] max mean stage on downstream edges m AOD */
+               double *out_stats);     /* [0] mass error m3, [1] inflow volume m3, [2] max depth m (as out_max_h), [3] max mean stage on downstream edges m AOD over steps after the 1 h warm-up */
+
+/* Running maxima start after a 1 h (3600 s) warm-up from window start: with
+   warm_steps = round(3600 / dt), step it counts when it >= warm_steps. */
 
 const char *bl_version(void);   /* e.g. "breakline-engine 1.0.0" */

@@ -30,18 +30,18 @@ def test_bewdley_hydraulic_checks_match_recorded_values() -> None:
     assert registered["event_id"] == "nov2000"
     assert registered["value"] == 0
     assert registered["reference"] == 174
-    assert "newly flooded 47 (27 in Load Street)" in registered["note"]
+    assert "newly flooded 48 (27 in Load Street)" in registered["note"]
     assert "overtopped by 0.51 m" in registered["note"]
 
     override = by_check["ea_before_2010_protected_override_screen"]
     assert override["value"] == 81
     assert override["reference"] == 174
-    assert "newly flooded 20;" in override["note"]
+    assert "newly flooded 21;" in override["note"]
     assert "Severnside N+S protected 81 of 81" in override["note"]
     assert "fully dry from 22.78 m" in override["note"]
     assert "0.47" in override["note"]
 
-    assert by_check["ea_all_assets_protected_override_screen"]["value"] == 112
+    assert by_check["ea_all_assets_protected_override_screen"]["value"] == 107
     gauge = by_check["model_gauge_peak_error_nov2000"]
     assert gauge["value"] == 0.448
     assert gauge["reference"] == 0.0

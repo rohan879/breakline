@@ -125,7 +125,8 @@ extern "C" int32_t bl_run(const bl_params *p, const bl_edge *edges,
       }
       live[k] = 1;
       z[k] = zv;
-      p_max[k] = h[k] = hh;
+      h[k] = hh;
+      p_max[k] = 0.f;
       ini += h[k];
       a[k] = h[k] + z[k];
     }
@@ -156,6 +157,18 @@ extern "C" int32_t bl_run(const bl_params *p, const bl_edge *edges,
   }
 
   const float dt = p->dt, dx = p->dx, rough = p->manning_n;
+  // Running maxima start after a 1 h (3600 s) warm-up (ENGINE §2.5): the cold
+  // start (zero flux, zero drag on step 0, water surface above the dry
+  // floodplain) emits a sloshing impulse that settles in about 20 min. Step
+  // `it` ends at (it + 1) * dt, so steps from warm_steps on are past it.
+  // dt is a float (0.2f is slightly above 0.2), so round to the nearest step
+  // rather than truncating. Clamp 3600/dt to the window length before
+  // rounding: for tiny dt it can exceed LLONG_MAX, and then no step is past
+  // the warm-up.
+  const double warm_dbl = 3600.0 / static_cast<double>(dt);
+  const long long warm_ll =
+      warm_dbl > p->steps ? p->steps : std::llround(warm_dbl);
+  const int warm_steps = static_cast<int>(warm_ll);
   double outflow_interval = 0.0;
   double max_mean_stage = -std::numeric_limits<double>::infinity();
   bool have_downstream = false;
@@ -230,11 +243,15 @@ extern "C" int32_t bl_run(const bl_params *p, const bl_edge *edges,
     }
     if (stage_count > 0) {
       double mean_stage = stage_sum / stage_count;
-      if (!have_downstream || mean_stage > max_mean_stage)
-        max_mean_stage = mean_stage;
-      have_downstream = true;
+      if (!std::isfinite(mean_stage)) return 1;  // every step, warm-up or not
+      if (it >= warm_steps) {
+        if (!have_downstream || mean_stage > max_mean_stage)
+          max_mean_stage = mean_stage;
+        have_downstream = true;
+      }
     }
 
+    const bool record_max = it >= warm_steps;
     int bad = 0;
     for (int j = 0; j < n; j++) {
       int end = hi[j];
@@ -246,7 +263,7 @@ extern "C" int32_t bl_run(const bl_params *p, const bl_edge *edges,
         bad |= !(raw <= max_depth) || !std::isfinite(raw);
         h[k] = now;
         a[k] = z[k] + now;
-        p_max[k] = std::max(now, p_max[k]);
+        p_max[k] = record_max ? std::max(now, p_max[k]) : p_max[k];
       }
     }
     if (bad) return 1;

@@ -935,6 +935,20 @@ def test_config_rejects_invalid_line_id_values() -> None:
             SiteConfig.model_validate(raw)
 
 
+def test_config_rejects_short_screen_window() -> None:
+    import yaml
+    from pydantic import ValidationError
+    from breakline.sites.config_model import SiteConfig
+
+    raw = yaml.safe_load(BEWDLEY_CFG.read_text())
+    for bad in (1.5, 2.0):
+        raw["screen_hours"] = bad
+        with pytest.raises(ValidationError):
+            SiteConfig.model_validate(raw)
+    raw["screen_hours"] = 2.1
+    assert SiteConfig.model_validate(raw).screen_hours == 2.1
+
+
 def test_hydrology_timestamps_with_z_and_suspect_quality() -> None:
     items = [
         {"dateTime": "2000-10-28T00:00:00Z", "value": 100.0, "quality": "Good"},

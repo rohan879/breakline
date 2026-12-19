@@ -29,6 +29,11 @@ extern "C" void solve(int N, int n, int m, float dx, float dt, int steps,
                       float rough, int in0, int in1, int out0, int out1,
                       const float *dem, const float *initial, const float *flow,
                       const float *head, float *output, double *stat) {
+  // Running max starts after a 1 h (3600 s) warm-up (ENGINE §2.5), as in the engine.
+  // Clamp before rounding: 3600/dt can exceed LLONG_MAX for tiny dt.
+  const double warm_dbl = 3600.0 / (double)dt;
+  const long long warm_ll = warm_dbl > steps ? steps : llround(warm_dbl);
+  const int warm_steps = (int)warm_ll;
   for (int s = 0; s < N; s++) {
     int M = m + 32, len = M * (n + 2);
     vector<float> Z(len, 1000), H(len), X(len), Y(len), U(len), V(len), A(len),
@@ -44,7 +49,8 @@ extern "C" void solve(int N, int n, int m, float dx, float dt, int steps,
       for (int i = 0; i < m; i++) {
         int k = j * M + i;
         z[k] = dem[(s * n + j) * m + i];
-        p[k] = h[k] = (z[k] >= 19.0f ? 0.0f : initial[j * m + i]);
+        h[k] = (z[k] >= 19.0f ? 0.0f : initial[j * m + i]);
+        p[k] = 0.0f;
         ini += h[k];
         a[k] = h[k] + z[k];
         if (z[k] < 26.0f) {
@@ -91,7 +97,7 @@ extern "C" void solve(int N, int n, int m, float dx, float dt, int steps,
               max(0.f, h[k] + (dt / dx) * (u[k - 1] - u[k] + v[k - M] - v[k]));
           h[k] = now;
           a[k] = z[k] + now;
-          p[k] = max(now, p[k]);
+          if (it >= warm_steps) p[k] = max(now, p[k]);
         }
       }
       swap(x, u);

@@ -120,6 +120,18 @@ def test_uplift_without_rating_raises() -> None:
         prepare_inputs(site, EVENT, "screen", uplift_pct=30.0)
 
 
+def test_window_shorter_than_twice_warmup_raises() -> None:
+    short = EVENT.model_copy(
+        update={"screen_window": Window(start_s=3600.0, end_s=3600.0 + 7199.0)}
+    )
+    with pytest.raises(ValueError, match="warm-up"):
+        prepare_inputs(TINY, short, "screen")
+    exact = EVENT.model_copy(
+        update={"screen_window": Window(start_s=3600.0, end_s=3600.0 + 7200.0)}
+    )
+    assert prepare_inputs(TINY, exact, "screen").steps > 0
+
+
 def test_series_beyond_end_raises() -> None:
     late = EVENT.model_copy(
         update={"screen_window": Window(start_s=0.0, end_s=50000.0)}
