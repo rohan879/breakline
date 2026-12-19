@@ -215,16 +215,27 @@ export type ToChM1 = number;
 export type CrestMAod2 = number;
 export type Label3 = string;
 /**
- * @minItems 1
  * @maxItems 6
  */
 export type Elements =
+  | []
   | [ProposedElement]
   | [ProposedElement, ProposedElement]
   | [ProposedElement, ProposedElement, ProposedElement]
   | [ProposedElement, ProposedElement, ProposedElement, ProposedElement]
   | [ProposedElement, ProposedElement, ProposedElement, ProposedElement, ProposedElement]
   | [ProposedElement, ProposedElement, ProposedElement, ProposedElement, ProposedElement, ProposedElement];
+/**
+ * @maxItems 6
+ */
+export type TemplateElements1 =
+  | []
+  | [TemplateElement]
+  | [TemplateElement, TemplateElement]
+  | [TemplateElement, TemplateElement, TemplateElement]
+  | [TemplateElement, TemplateElement, TemplateElement, TemplateElement]
+  | [TemplateElement, TemplateElement, TemplateElement, TemplateElement, TemplateElement]
+  | [TemplateElement, TemplateElement, TemplateElement, TemplateElement, TemplateElement, TemplateElement];
 export type Rationale1 = string;
 /**
  * @minItems 1
@@ -714,6 +725,7 @@ export interface ProposedElement {
 export interface ProposedScheme {
   label: Label3;
   elements: Elements;
+  template_elements: TemplateElements1;
   rationale: Rationale1;
 }
 /**

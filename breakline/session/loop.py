@@ -22,8 +22,9 @@ from breakline.ai.prompts import (
     seed_for,
 )
 from breakline.ai.proposer import (
-    canonical_bank_order,
+    canonical_index_order,
     canonical_key,
+    canonical_scheme,
     duplicate_diagnostic,
     normalise_proposer_text,
     parse,
@@ -79,20 +80,35 @@ def _duplicate_record(scheme: Scheme, original: RunRecord, owner_id: str) -> Run
     )
 
 
+_SOURCE_ORDER = {"compiler": 0, "engine": 1, "impacts": 2, "session": 3}
+
+
 def _bind_result(record: RunRecord, owner: Scheme, run_id: str) -> RunRecord:
     """Attach a canonical evaluation to its owner using that proposal's indices."""
-    order = canonical_bank_order(owner)
+    order = canonical_index_order(owner)
     stats = [
         stat.model_copy(update={"index": order[stat.index]})
         for stat in record.element_stats
     ]
-    diagnostics = [
+    mapped = [
         diagnostic
         if diagnostic.element_index is None
         else diagnostic.model_copy(
             update={"element_index": order[diagnostic.element_index]}
         )
         for diagnostic in record.diagnostics
+    ]
+    diagnostics = [
+        diagnostic
+        for _, diagnostic in sorted(
+            enumerate(mapped),
+            key=lambda item: (
+                _SOURCE_ORDER.get(item[1].source, 99),
+                item[1].element_index is None,
+                -1 if item[1].element_index is None else item[1].element_index,
+                item[0],
+            ),
+        )
     ]
     return record.model_copy(
         update={
@@ -196,13 +212,7 @@ class _Session:
         # Equivalent proposals can list elements in different orders. Use the
         # same input and diagnostic order even when a different response starts
         # the simulation. The owner and its displayed indices are bound later.
-        ordered = scheme.model_copy(
-            update={
-                "bank_elements": [
-                    scheme.bank_elements[i] for i in canonical_bank_order(scheme)
-                ],
-            }
-        )
+        ordered = canonical_scheme(scheme)
 
         def evaluate_one() -> tuple[RunRecord, bytes | None]:
             # One complete pipeline per slot keeps the worker limit shared by

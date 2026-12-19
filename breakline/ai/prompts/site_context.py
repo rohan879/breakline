@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from functools import lru_cache
 
 import numpy as np
+from shapely.geometry import Point
 
 from breakline.contracts import Bank, Brief, Event
 from breakline.impacts.metrics import BaselineState
@@ -16,6 +17,7 @@ from breakline.schemes.compiler import (
     _rasterise_element,
 )
 from breakline.schemes.geometry import bank_segment, dem_value, offset_landward
+from breakline.schemes.templates import TemplateLine, template_catalogue
 from breakline.sites.sitepack import SitePack
 
 BANK_TABLE_STEP_M = 50.0
@@ -191,6 +193,54 @@ def _ea_defences(site: SitePack) -> str:
     return "\n".join(lines)
 
 
+def _template_location(site: SitePack, template: TemplateLine) -> str:
+    if not site.banks:
+        centroid = template.line.centroid
+        return f"({centroid.x:.0f}, {centroid.y:.0f}) m"
+    centroid = template.line.centroid
+    bank = min(site.banks, key=lambda name: site.banks[name].distance(centroid))
+    bank_line = site.banks[bank]
+    chainages: list[float] = []
+    for asset in template.assets:
+        geometry = asset["geometry"]
+        for part in getattr(geometry, "geoms", (geometry,)):
+            for x, y in part.coords:
+                chainages.append(float(bank_line.project(Point(x, y))))
+    if not chainages:
+        return bank
+    return f"{bank} ch {min(chainages):.0f}–{max(chainages):.0f}"
+
+
+@lru_cache(maxsize=2)
+def _templates(site: SitePack) -> str:
+    """Render the site's trusted EA defence-line template catalogue (AI §3)."""
+    catalogue = template_catalogue(site)
+    if not catalogue:
+        return "EA defence-line templates: none."
+    lines = [
+        "EA defence-line templates (template_id | bank ch | constituents: kind base crest m AOD (length m) | total length m):"
+    ]
+    for template_id in sorted(catalogue):
+        template = catalogue[template_id]
+        location = _template_location(site, template)
+        constituents = "; ".join(
+            f"{asset['kind']} {float(asset['crest_m_aod']):.1f} m "
+            f"({float(asset['geometry'].length):.0f} m)"
+            for asset in template.assets
+        )
+        lines.append(
+            f"{template.template_id} | {location} | {constituents} | "
+            f"{template.length_m:.0f}"
+        )
+    lines.append(
+        "Templates preserve each constituent's base crest plus a common raise of "
+        "0.0–0.5 m in 0.1 m increments. Each template counts as one element and "
+        "full construction cost applies, including at 0.0 m raise. Propose a template "
+        "with template_id and crest_raise_m only; never provide template coordinates."
+    )
+    return "\n".join(lines)
+
+
 def site_context(
     site: SitePack, event: Event, base: BaselineState, brief: Brief
 ) -> str:
@@ -209,6 +259,7 @@ def site_context(
         _areas(site, base),
         _building_ranges(site),
         _ea_defences(site),
+        _templates(site),
         "\n".join(COST_LINES),
         f"Budget: £{brief.budget_gbp:,.0f}",
     )

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Coord = tuple[float, float]
 Bank = Literal["left", "right"]
@@ -449,10 +449,24 @@ class ProposedElement(Model):
     crest_m_aod: float
 
 
+def _proposed_scheme_json_schema(schema: dict) -> None:
+    # Strict structured-output providers require every property in `required`.
+    schema["required"] = ["label", "elements", "template_elements", "rationale"]
+
+
 class ProposedScheme(Model):
+    model_config = ConfigDict(extra="forbid", json_schema_extra=_proposed_scheme_json_schema)
     label: str = Field(max_length=60)
-    elements: list[ProposedElement] = Field(min_length=1, max_length=6)
+    elements: list[ProposedElement] = Field(default_factory=list, max_length=6)
+    template_elements: list[TemplateElement] = Field(default_factory=list, max_length=6)
     rationale: str = Field(max_length=300)
+
+    @model_validator(mode="after")
+    def combined_element_limit(self) -> ProposedScheme:
+        total = len(self.elements) + len(self.template_elements)
+        if not 1 <= total <= 6:
+            raise ValueError("a scheme must contain 1-6 elements in total")
+        return self
 
 
 class ProposerOutput(Model):

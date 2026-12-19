@@ -7,6 +7,9 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from pydantic import BaseModel, ValidationError
+
+from breakline.ai.canonical import canonicalise_signed_zero
 from breakline.ai.clients import LlmResult
 from breakline.ai.prompts.strategists import get_strategist
 from breakline.contracts import (
@@ -16,21 +19,46 @@ from breakline.contracts import (
     ProposerOutput,
     Scheme,
     SchemeOrigin,
+    TemplateElement,
 )
+from breakline.schemes.templates import TemplateLine, template_catalogue
 from breakline.sites.sitepack import SitePack
 
 MAX_ELEMENTS = 6
 SCHEME_ID_RE = re.compile(r"r\d{2}-s\d+-\d+")
 
 
+def _trim_raw_scheme(item: dict) -> bool:
+    elements = item.get("elements")
+    templates = item.get("template_elements")
+    if (elements is not None and not isinstance(elements, list)) or (
+        templates is not None and not isinstance(templates, list)
+    ):
+        return False
+    elements_list = elements if isinstance(elements, list) else []
+    templates_list = templates if isinstance(templates, list) else []
+    total = len(elements_list) + len(templates_list)
+    if total <= MAX_ELEMENTS:
+        return False
+    kept_elements = elements_list[:MAX_ELEMENTS]
+    remaining = MAX_ELEMENTS - len(kept_elements)
+    kept_templates = templates_list[:remaining]
+    if elements is not None:
+        item["elements"] = kept_elements
+    if templates is not None:
+        item["template_elements"] = kept_templates
+    return True
+
+
 def normalise_proposer_text(raw_text: str) -> str:
-    """Trim scheme elements beyond 6 in raw JSON before strict validation.
+    """Trim combined bank/template elements beyond 6 in raw JSON before validation.
 
     AI §4 records "drop elements beyond 6" as parser normalisation, but the
-    shared ``ProposedScheme`` contract enforces ``max_length=6``. This narrowly
-    scoped input normaliser makes that rule reachable through the real provider
-    validation path without loosening the contract: everything else still goes
-    through strict ``ProposerOutput`` validation.
+    shared ``ProposedScheme`` contract enforces the combined 1-6 limit. This
+    narrowly scoped input normaliser makes that rule reachable through the real
+    provider validation path without loosening the contract: everything else
+    still goes through strict ``ProposerOutput`` validation. Bank elements are
+    kept before template elements, matching the scheme's index order.
     """
     try:
         payload = json.loads(raw_text)
@@ -40,11 +68,7 @@ def normalise_proposer_text(raw_text: str) -> str:
         return raw_text
     changed = False
     for item in payload["schemes"]:
-        if not isinstance(item, dict):
-            continue
-        elements = item.get("elements")
-        if isinstance(elements, list) and len(elements) > MAX_ELEMENTS:
-            item["elements"] = elements[:MAX_ELEMENTS]
+        if isinstance(item, dict) and _trim_raw_scheme(item):
             changed = True
     if not changed:
         return raw_text
@@ -52,7 +76,7 @@ def normalise_proposer_text(raw_text: str) -> str:
 
 
 def _raw_element_drops(
-    raw_text: str, *, round_number: int, strategist: int, kept: int
+    raw_text: str, *, round_number: int, strategist: int, considered: int
 ) -> list[str]:
     try:
         payload = json.loads(raw_text)
@@ -61,14 +85,23 @@ def _raw_element_drops(
     if not isinstance(payload, dict) or not isinstance(payload.get("schemes"), list):
         return []
     errors: list[str] = []
-    for k, item in enumerate(payload["schemes"][:kept]):
-        if isinstance(item, dict) and isinstance(item.get("elements"), list):
-            count = len(item["elements"])
-            if count > MAX_ELEMENTS:
-                errors.append(
-                    f"r{round_number:02}-s{strategist}-{k}: dropped "
-                    f"{count - MAX_ELEMENTS} elements beyond {MAX_ELEMENTS}"
-                )
+    for k, item in enumerate(payload["schemes"][:considered]):
+        if not isinstance(item, dict):
+            continue
+        elements = item.get("elements")
+        templates = item.get("template_elements")
+        if (elements is not None and not isinstance(elements, list)) or (
+            templates is not None and not isinstance(templates, list)
+        ):
+            continue
+        total = (len(elements) if isinstance(elements, list) else 0) + (
+            len(templates) if isinstance(templates, list) else 0
+        )
+        if total > MAX_ELEMENTS:
+            errors.append(
+                f"r{round_number:02}-s{strategist}-{k}: dropped "
+                f"{total - MAX_ELEMENTS} elements beyond {MAX_ELEMENTS}"
+            )
     return errors
 
 
@@ -131,6 +164,63 @@ def _normalise_elements(
     return result
 
 
+def _trim_combined_elements(
+    elements: list[ProposedElement],
+    templates: list[TemplateElement],
+) -> tuple[list[ProposedElement], list[TemplateElement], int]:
+    total = len(elements) + len(templates)
+    if total <= MAX_ELEMENTS:
+        return elements, templates, 0
+    dropped = total - MAX_ELEMENTS
+    kept_elements = elements[:MAX_ELEMENTS]
+    remaining = MAX_ELEMENTS - len(kept_elements)
+    return kept_elements, templates[:remaining], dropped
+
+
+def _normalise_templates(
+    templates: Sequence[TemplateElement],
+    *,
+    scheme_id: str,
+    site: SitePack,
+    catalogue: Mapping[str, TemplateLine],
+    errors: list[str],
+) -> list[TemplateElement] | None:
+    seen: set[str] = set()
+    result: list[TemplateElement] = []
+    rejected = False
+    for index, template in enumerate(templates):
+        if getattr(template, "coords", None) is not None:
+            errors.append(
+                f"{scheme_id} template {index}: template coordinates are not accepted"
+            )
+            rejected = True
+            continue
+        try:
+            checked = TemplateElement.model_validate(template.model_dump())
+        except ValidationError as exc:
+            message = exc.errors()[0].get("msg", "invalid template element")
+            errors.append(f"{scheme_id} template {index}: {message}")
+            rejected = True
+            continue
+        if checked.template_id in seen:
+            errors.append(
+                f"{scheme_id} template {index}: duplicate template_id "
+                f"{checked.template_id!r}"
+            )
+            rejected = True
+            continue
+        seen.add(checked.template_id)
+        if checked.template_id not in catalogue:
+            errors.append(
+                f"{scheme_id} template {index}: unknown template_id "
+                f"{checked.template_id!r} for site {site.manifest.site_id}"
+            )
+            rejected = True
+            continue
+        result.append(checked)
+    return None if rejected else result
+
+
 def parse_output(
     output: ProposerOutput,
     *,
@@ -158,16 +248,33 @@ def parse_output(
         errors.append(f"expected {n} schemes, got {count}; dropped {count - n}")
         proposed = proposed[:n]
 
+    catalogue = (
+        template_catalogue(site)
+        if any(item.template_elements for item in proposed)
+        else {}
+    )
     schemes: list[Scheme] = []
     for k, item in enumerate(proposed):
         scheme_id = f"r{round_number:02}-s{strategist}-{k}"
         elements = list(item.elements)
-        if len(elements) > MAX_ELEMENTS:
+        templates = list(item.template_elements)
+        elements, templates, dropped = _trim_combined_elements(elements, templates)
+        if dropped:
             errors.append(
-                f"{scheme_id}: dropped {len(elements) - MAX_ELEMENTS} elements "
-                f"beyond {MAX_ELEMENTS}"
+                f"{scheme_id}: dropped {dropped} elements beyond {MAX_ELEMENTS}"
             )
-            elements = elements[:MAX_ELEMENTS]
+        if not elements and not templates:
+            errors.append(f"{scheme_id}: scheme has no elements")
+            continue
+        template_elements = _normalise_templates(
+            templates,
+            scheme_id=scheme_id,
+            site=site,
+            catalogue=catalogue,
+            errors=errors,
+        )
+        if template_elements is None:
+            continue
         bank_elements = _normalise_elements(
             elements, scheme_id=scheme_id, site=site, errors=errors
         )
@@ -178,6 +285,7 @@ def parse_output(
                 label=item.label,
                 bank_elements=bank_elements,
                 polyline_elements=[],
+                template_elements=template_elements,
                 rationale=item.rationale,
                 origin=SchemeOrigin(
                     kind="ai",
@@ -225,7 +333,7 @@ def parse(
         result.raw_text,
         round_number=round_number,
         strategist=strategist,
-        kept=len(schemes),
+        considered=min(len(parsed.schemes), n),
     ):
         scheme_id = error.split(":", 1)[0]
         already_recorded = any(
@@ -237,22 +345,89 @@ def parse(
     return schemes, errors
 
 
-def canonical_bank_order(scheme: Scheme) -> list[int]:
-    """Indices in the order used by canonical deduplication and evaluation."""
+def _canonical_dump(element: BaseModel) -> dict:
+    return canonicalise_signed_zero(element.model_dump())
+
+
+def _canonical_element(element: BaseModel) -> BaseModel:
+    return element.model_copy(update=_canonical_dump(element))
+
+
+def _canonical_order(elements: Sequence[BaseModel]) -> list[int]:
     return sorted(
-        range(len(scheme.bank_elements)),
+        range(len(elements)),
         key=lambda index: json.dumps(
-            scheme.bank_elements[index].model_dump(),
+            _canonical_dump(elements[index]),
             sort_keys=True,
             separators=(",", ":"),
         ),
     )
 
 
+def canonical_bank_order(scheme: Scheme) -> list[int]:
+    """Indices of bank elements in canonical deduplication/evaluation order."""
+    return _canonical_order(scheme.bank_elements)
+
+
+def canonical_polyline_order(scheme: Scheme) -> list[int]:
+    """Indices of polyline elements in canonical deduplication/evaluation order."""
+    return _canonical_order(scheme.polyline_elements)
+
+
+def canonical_template_order(scheme: Scheme) -> list[int]:
+    """Indices of template elements in canonical deduplication/evaluation order."""
+    return _canonical_order(scheme.template_elements)
+
+
+def canonical_index_order(scheme: Scheme) -> list[int]:
+    """Owner flattened indices in canonical bank -> polyline -> template order."""
+    bank_count = len(scheme.bank_elements)
+    poly_count = len(scheme.polyline_elements)
+    return [
+        *canonical_bank_order(scheme),
+        *(bank_count + index for index in canonical_polyline_order(scheme)),
+        *(
+            bank_count + poly_count + index
+            for index in canonical_template_order(scheme)
+        ),
+    ]
+
+
+def canonical_scheme(scheme: Scheme) -> Scheme:
+    """Copy the scheme with canonical element order and signed-zero values."""
+    return scheme.model_copy(
+        update={
+            "bank_elements": [
+                _canonical_element(scheme.bank_elements[index])
+                for index in canonical_bank_order(scheme)
+            ],
+            "polyline_elements": [
+                _canonical_element(scheme.polyline_elements[index])
+                for index in canonical_polyline_order(scheme)
+            ],
+            "template_elements": [
+                _canonical_element(scheme.template_elements[index])
+                for index in canonical_template_order(scheme)
+            ],
+        }
+    )
+
+
 def canonical_key(scheme: Scheme) -> str:
-    """Canonical JSON of the scheme's sorted bank elements (AI §4)."""
+    """Canonical JSON of sorted bank, polyline and template elements (AI §4)."""
     elements = [
-        scheme.bank_elements[i].model_dump() for i in canonical_bank_order(scheme)
+        *[
+            _canonical_dump(scheme.bank_elements[index])
+            for index in canonical_bank_order(scheme)
+        ],
+        *[
+            _canonical_dump(scheme.polyline_elements[index])
+            for index in canonical_polyline_order(scheme)
+        ],
+        *[
+            _canonical_dump(scheme.template_elements[index])
+            for index in canonical_template_order(scheme)
+        ],
     ]
     return json.dumps(elements, sort_keys=True, separators=(",", ":"))
 

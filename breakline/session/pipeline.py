@@ -50,6 +50,43 @@ def _complete(
     return record, frames.encode(out, compiled.footprint, header)
 
 
+def _check_compiler_templates(scheme: Scheme, compiled: CompiledScheme) -> None:
+    """Refuse template schemes when the compiler silently ignores templates."""
+    if not scheme.template_elements:
+        return
+    if any(d.code == "too_many_elements" for d in compiled.diagnostics):
+        return
+    cells = getattr(compiled, "element_cells", None)
+    lines = getattr(compiled, "element_lines", None)
+    parts = getattr(compiled, "template_parts", None)
+    if (
+        not isinstance(cells, list)
+        or not isinstance(lines, list)
+        or len(cells) != len(compiled.stats)
+        or len(lines) != len(compiled.stats)
+        or not isinstance(parts, dict)
+    ):
+        raise RuntimeError(
+            "compiler does not support template elements; refusing to simulate "
+            f"scheme {scheme.scheme_id}"
+        )
+    by_index = {stat.index: stat for stat in compiled.stats}
+    offset = len(scheme.bank_elements) + len(scheme.polyline_elements)
+    for position, template in enumerate(scheme.template_elements):
+        index = offset + position
+        stat = by_index.get(index)
+        if (
+            stat is None
+            or stat.template_id != template.template_id
+            or index not in parts
+        ):
+            raise RuntimeError(
+                "compiler did not compile template element "
+                f"{template.template_id!r} at index {index} for scheme "
+                f"{scheme.scheme_id}"
+            )
+
+
 def evaluate_schemes(
     site: SitePack,
     brief: Brief,
@@ -68,6 +105,7 @@ def evaluate_schemes(
     pending: list[tuple[CompiledScheme, RunRecord]] = []
     for scheme, run_id in zip(schemes, run_ids, strict=True):
         compiled = compile_scheme(site, scheme)
+        _check_compiler_templates(scheme, compiled)
         record = RunRecord(
             run_id=run_id,
             scheme=scheme,

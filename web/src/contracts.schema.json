@@ -1223,8 +1223,15 @@
             "$ref": "#/$defs/ProposedElement"
           },
           "maxItems": 6,
-          "minItems": 1,
           "title": "Elements",
+          "type": "array"
+        },
+        "template_elements": {
+          "items": {
+            "$ref": "#/$defs/TemplateElement"
+          },
+          "maxItems": 6,
+          "title": "Template Elements",
           "type": "array"
         },
         "rationale": {
@@ -1236,6 +1243,7 @@
       "required": [
         "label",
         "elements",
+        "template_elements",
         "rationale"
       ],
       "title": "ProposedScheme",
