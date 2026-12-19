@@ -293,6 +293,7 @@ export type ElementStats1 = ElementStats[];
 export type Diagnostics = Diagnostic[];
 export type FramesFile = string | null;
 export type SimWallS = number | null;
+export type FloodedBuildings = number[] | null;
 export type SiteId4 = string;
 export type EventId3 = string;
 export type Window2 = "screen" | "full";
@@ -782,6 +783,7 @@ export interface RunRecord {
   diagnostics?: Diagnostics;
   frames_file?: FramesFile;
   sim_wall_s?: SimWallS;
+  flooded_buildings?: FloodedBuildings;
 }
 /**
  * This interface was referenced by `ContractsSchema`'s JSON-Schema

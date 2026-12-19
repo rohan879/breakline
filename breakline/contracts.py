@@ -257,6 +257,10 @@ class RunRecord(Model):
     diagnostics: list[Diagnostic] = []
     frames_file: str | None = None
     sim_wall_s: float | None = None
+    # Building indices (= buildings.geojson `id`) flooded per IMPACTS §2 at full
+    # precision, ascending. The BLF max layer is quantised, so readers must not
+    # reclassify from it. None for runs not simulated and in older logs.
+    flooded_buildings: list[int] | None = None
 
 
 class FrameHeader(Model):

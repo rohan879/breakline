@@ -1607,6 +1607,21 @@
           ],
           "default": null,
           "title": "Sim Wall S"
+        },
+        "flooded_buildings": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Flooded Buildings"
         }
       },
       "required": [
