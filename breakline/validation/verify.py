@@ -25,6 +25,7 @@ from breakline.impacts.metrics import (
     baseline_state,
     building_state,
     evaluate,
+    flooded_building_ids,
 )
 from breakline.schemes.compiler import compile_scheme
 from breakline.sites.sitepack import SitePack, load
@@ -257,6 +258,10 @@ def _verify_record(
         return ["re-simulation is unstable"]
     recomputed, _diagnostics = evaluate(site, brief, compiled, out, base)
     problems.extend(_compare_metrics(record.metrics, recomputed))
+    if record.flooded_buildings is not None and record.flooded_buildings != (
+        flooded_building_ids(site, out.max_depth)
+    ):
+        problems.append("flooded_buildings differ from the re-simulation")
     problems.extend(_compare_frames(site, session_dir, record, out.max_depth))
     return problems
 
@@ -287,7 +292,14 @@ def _verify_duplicate(
         return [f"original {original_id} is itself a duplicate"]
 
     problems: list[str] = []
-    for name in ("event_id", "window", "climate_uplift_pct", "metrics", "frames_file"):
+    for name in (
+        "event_id",
+        "window",
+        "climate_uplift_pct",
+        "metrics",
+        "frames_file",
+        "flooded_buildings",
+    ):
         if getattr(record, name) != getattr(original, name):
             problems.append(f"{name} differs from original {original_id}")
     if canonical_key(record.scheme) != canonical_key(original.scheme):

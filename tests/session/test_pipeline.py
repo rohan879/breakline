@@ -4,8 +4,28 @@ import pytest
 from breakline.contracts import Brief, PolylineElement, Scheme, SchemeOrigin
 from breakline.engine.frames import decode
 from breakline.engine.solver import ParamOverrides, RunOutput
+from breakline.impacts.metrics import flooded_building_ids
 from breakline.session import pipeline
 from breakline.sites.sitepack import load
+
+
+def test_flooded_buildings_use_full_precision_not_quantised_frames(monkeypatch):
+    # Tiny building 0 (floor 18.882) over cell 699 (z 18.5888): 0.2922 m gives
+    # wse 18.881 (dry), but the BLF max layer rounds it to 0.30 m (wse 18.889).
+    site = load("tiny")
+    h = np.zeros_like(site.dem)
+    h.ravel()[699] = 0.2922
+    out = RunOutput(h, h[None], [0.0], np.zeros(1), 0.0, 0.0, False, 0.1)
+    monkeypatch.setattr(pipeline, "simulate", lambda *args, **kwargs: out)
+
+    record, data, _base = pipeline.run_baseline(
+        site, site.events["synth"], "screen", 0.0
+    )
+
+    assert record.flooded_buildings == []
+    _header, _depths, maximum, _footprint = decode(data)
+    quantised = maximum.astype(np.float64) * 0.05
+    assert flooded_building_ids(site, quantised) == [0]
 
 
 def test_infeasible_yields_before_batch_and_results_follow_completion(monkeypatch):
@@ -75,6 +95,12 @@ def test_infeasible_yields_before_batch_and_results_follow_completion(monkeypatc
     assert fast.run_id == "r-3" and fast.scheme == schemes[2]
     assert fast.simulated and fast.sim_wall_s == 0.2 and fast.climate_uplift_pct == 20
     assert fast.metrics is not None and fast.metrics.cost_gbp == 0.0
+    # Logged per-building status agrees with the logged count (IMPACTS §2).
+    assert failed.flooded_buildings is None
+    assert fast.flooded_buildings == sorted(fast.flooded_buildings)
+    assert fast.flooded_buildings, "0.5 m everywhere floods some tiny buildings"
+    units = [site.buildings[i]["units"] for i in fast.flooded_buildings]
+    assert sum(units) == fast.metrics.properties_flooded
     header, depths, maximum, footprint = decode(data)
     assert (header.rows, header.cols, header.dx, header.n_frames) == (40, 60, 8, 1)
     assert header.frame_times_s == [0.0]

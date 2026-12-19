@@ -76,6 +76,11 @@ def building_state(site: SitePack, h_max: np.ndarray) -> BuildingState:
     return BuildingState(h_b=h_b, affected=affected, flooded=flooded, depth=depth)
 
 
+def flooded_building_ids(site: SitePack, h_max: np.ndarray) -> list[int]:
+    """Indices of the buildings flooded by `h_max`, ascending (RunRecord.flooded_buildings)."""
+    return np.flatnonzero(building_state(site, h_max).flooded).tolist()
+
+
 def _q_peak(out: RunOutput) -> float:
     outflow = np.asarray(out.outflow_m3s, dtype=np.float64)
     return float(outflow.max()) if outflow.size else 0.0

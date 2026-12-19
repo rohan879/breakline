@@ -1,20 +1,29 @@
+import { lazy, Suspense } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 
-import { Panel } from "../Panel";
+// three.js stays out of the main bundle (WEB §5).
+const Hero3D = lazy(() => import("../../hero3d"));
 
 export function HeroPage() {
   const { sessionId } = useParams();
   const [params] = useSearchParams();
-  const run = params.get("run");
-  const compare = params.get("compare");
 
+  if (sessionId === undefined) {
+    return null;
+  }
   return (
-    <div className="flex min-h-screen flex-col p-4">
-      <h1 className="sr-only">3D flood replay</h1>
-      <Panel label="3D flood replay" className="flex-1">
-        Session: {sessionId ?? "—"} · run: {run ?? "—"} · compare:{" "}
-        {compare ?? "—"}
-      </Panel>
+    // Full screen over the shell (WEB §4: "Full-screen 3D").
+    <div className="fixed inset-0 z-40">
+      <Suspense
+        fallback={<p className="p-4 text-sm text-muted">Loading 3D view…</p>}
+      >
+        <Hero3D
+          sessionId={sessionId}
+          runId={params.get("run") || undefined}
+          compareRunId={params.get("compare") || null}
+          capture={params.get("capture") === "1"}
+        />
+      </Suspense>
     </div>
   );
 }

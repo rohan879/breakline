@@ -135,6 +135,7 @@ def run_manual(
                     )
                 ],
                 frames_file=original.frames_file,
+                flooded_buildings=original.flooded_buildings,
             )
             duplicate = session.complete(duplicate, None, round_)
             records.append(duplicate)

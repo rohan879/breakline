@@ -13,7 +13,12 @@ from breakline.contracts import (
 )
 from breakline.engine import batch, frames
 from breakline.engine.solver import ParamOverrides, RunOutput, simulate
-from breakline.impacts.metrics import BaselineState, baseline_state, evaluate
+from breakline.impacts.metrics import (
+    BaselineState,
+    baseline_state,
+    evaluate,
+    flooded_building_ids,
+)
 from breakline.schemes.compiler import CompiledScheme, compile_scheme
 from breakline.sites.sitepack import SitePack
 
@@ -41,6 +46,7 @@ def _complete(
     record.metrics = metrics
     record.diagnostics = [*record.diagnostics, *diagnostics]
     record.sim_wall_s = out.wall_s
+    record.flooded_buildings = flooded_building_ids(site, out.max_depth)
     return record, frames.encode(out, compiled.footprint, header)
 
 
