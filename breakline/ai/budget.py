@@ -99,6 +99,7 @@ class BudgetGuard:
         self._today = today
         self._lock = threading.RLock()
         self._session_spent: dict[str, float] = {}
+        self._session_provider_spent: dict[tuple[str, str], float] = {}
         self._session_reserved: dict[str, float] = {}
         self._session_limits: dict[str, float] = {}
 
@@ -107,10 +108,22 @@ class BudgetGuard:
         with self._lock:
             self._session_limits[session_id] = float(usd)
 
-    def session_spend(self, session_id: str) -> float:
-        """Return the recorded (reconciled) spend for a session."""
+    def session_spend(self, session_id: str, *, provider: str | None = None) -> float:
+        """Return reconciled session spend across all providers or for one provider."""
         with self._lock:
+            if provider is not None:
+                return self._session_provider_spent.get((session_id, provider), 0.0)
             return self._session_spent.get(session_id, 0.0)
+
+    def _add_session_spend(self, session_id: str, provider: str, cost: float) -> None:
+        # Called under the guard lock; only the total is used to enforce the cap.
+        self._session_spent[session_id] = _clean(
+            self._session_spent.get(session_id, 0.0) + cost
+        )
+        key = (session_id, provider)
+        self._session_provider_spent[key] = _clean(
+            self._session_provider_spent.get(key, 0.0) + cost
+        )
 
     def session_reserved(self, session_id: str) -> float:
         """Return the in-flight reservation total for a session."""
@@ -220,8 +233,8 @@ class BudgetGuard:
                 self._session_reserved[reservation.session_id] = _clean(
                     max(0.0, reserved - estimate)
                 )
-                self._session_spent[reservation.session_id] = _clean(
-                    self._session_spent.get(reservation.session_id, 0.0) + final
+                self._add_session_spend(
+                    reservation.session_id, reservation.provider, final
                 )
             if reservation.provider in LEDGER_PROVIDERS and (estimate or final):
                 delta = final - estimate
@@ -274,9 +287,7 @@ class BudgetGuard:
         cost = max(0.0, float(cost_usd))
         with self._lock:
             if session_id is not None:
-                self._session_spent[session_id] = _clean(
-                    self._session_spent.get(session_id, 0.0) + cost
-                )
+                self._add_session_spend(session_id, provider, cost)
             if provider in LEDGER_PROVIDERS:
                 self._add_daily_spend(provider, cost, self._today())
 

@@ -14,6 +14,7 @@ from breakline.config import Settings
 from breakline.contracts import (
     ArmConfig,
     Brief,
+    Diagnostic,
     LlmCall,
     ProposerOutput,
     SessionEvent,
@@ -561,3 +562,224 @@ def test_bewdley_briefs(name, event, budget, uplift, areas, newly_flooded):
         max_new_flooded_properties=newly_flooded,
         max_downstream_rise_m=0.05,
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "rounds, cancel_at, escalation, failing, expected",
+    [
+        (7, None, True, {"targeted"}, [(2, "targeted"), (5, "targeted")]),
+        (
+            7,
+            None,
+            True,
+            {"direct", "setback", "targeted"},
+            [(2, "direct"), (2, "setback")],
+        ),
+        (2, None, True, {"targeted"}, []),
+        (4, 2, True, {"targeted"}, []),
+        (4, None, False, {"targeted"}, []),
+    ],
+)
+async def test_escalation_schedule(
+    tmp_path, monkeypatch, rounds, cancel_at, escalation, failing, expected
+):
+    settings = Settings(_env_file=None, data_dir=tmp_path / "ledger")
+    monkeypatch.setattr(loop, "get_settings", lambda: settings)
+    guard = guard_for(settings)
+    calls = {}
+    finished_round = 0
+    original_emit = SessionWriter.emit
+
+    def emit(writer, event):
+        nonlocal finished_round
+        written = original_emit(writer, event)
+        if event.type == "round.completed":
+            finished_round = event.round
+        return written
+
+    async def complete(provider, model, system, user, schema, **kwargs):
+        strategist = user.split("STRATEGIST: ")[1].splitlines()[0]
+        round_number = finished_round + 1
+        calls[round_number, strategist] = (provider, model)
+        if provider == "anthropic":
+            assert kwargs["seed"] is None and kwargs["max_tokens"] == 1600
+        # Account for a second billed attempt not included in the final LlmCall.
+        for usd in (0.001, 0.002):
+            guard.record(provider, usd, session_id=kwargs["session_id"])
+        if strategist not in failing:
+            return reply(provider, model, ok=False)
+        return reply(provider, model, crest=25, copies=2)
+
+    monkeypatch.setattr(SessionWriter, "emit", emit)
+    monkeypatch.setattr(loop, "complete_json", complete)
+    session_id = await loop.run_session(
+        request(rounds=rounds, escalation=escalation, schemes_per_call=2),
+        tmp_path,
+        cancelled=lambda: finished_round == cancel_at,
+    )
+    replay = read_replay(tmp_path, session_id)
+    events = replay.events
+    escalations = [e for e in events if e.type == "escalated"]
+    assert [(e.round, e.strategist) for e in escalations] == expected
+    assert {
+        slot for slot, (provider, _) in calls.items() if provider == "anthropic"
+    } == {(r + 1, strategist) for r, strategist in expected}
+    for e in escalations:
+        assert "2 rounds without improvement" in e.reason
+        assert "2 of 2" in e.reason
+        assert e.model == "claude-opus-5-5"
+        assert calls[e.round + 1, e.strategist] == ("anthropic", e.model)
+        assert (
+            next(
+                x.seq
+                for x in events
+                if x.type == "round.completed" and x.round == e.round
+            )
+            < e.seq
+        )
+        assert e.seq < next(
+            x.seq
+            for x in events
+            if x.type == "round.started" and x.round == e.round + 1
+        )
+    assert any(
+        e.type == "run.completed"
+        and any(d.severity == "critical" for d in e.record.diagnostics)
+        for e in events
+    )
+    for number in range(1, (cancel_at or rounds) + 1):
+        completed = next(
+            e for e in events if e.type == "round.completed" and e.round == number
+        )
+        proposals = {
+            s.scheme_id: e.seq
+            for e in events
+            if e.type == "proposals.received" and e.round == number
+            for s in e.schemes
+        }
+        runs = [e for e in events if e.type == "run.completed" and e.round == number]
+        assert sorted(e.record.run_id for e in runs) == sorted(proposals)
+        assert all(proposals[e.record.run_id] < e.seq < completed.seq for e in runs)
+    terminal = events[-1]
+    assert terminal.type == "session.completed"
+    assert terminal.cancelled == (cancel_at is not None)
+    assert terminal.shortlist == []
+    verifications = [e.run_ids for e in events if e.type == "verification.started"]
+    assert verifications == ([] if cancel_at is not None else [["v-b-nothing"]])
+    assert terminal.totals.cost_usd == {
+        "fireworks": pytest.approx(0.003 * (len(calls) - len(expected))),
+        **({"anthropic": pytest.approx(0.003 * len(expected))} if expected else {}),
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "protected, damage, critical, copies, expected",
+    [
+        (0, 10_000, False, 2, True),  # Damage avoidance does not prevent no benefit.
+        (1, -100, False, 2, False),  # Protecting a property is a benefit.
+        (0, 0, True, 1, False),  # A critical no-benefit scheme counts only once.
+    ],
+)
+async def test_escalation_no_benefit(
+    tmp_path, monkeypatch, protected, damage, critical, copies, expected
+):
+    monkeypatch.setattr(
+        loop, "get_settings", lambda: Settings(_env_file=None, data_dir=tmp_path)
+    )
+    original = loop.evaluate_schemes
+
+    def evaluate(*args, **kwargs):
+        for record, data in original(*args, **kwargs):
+            assert record.metrics is not None and record.metrics.feasible
+            metrics = record.metrics.model_copy(
+                update={
+                    "properties_protected": protected,
+                    "damage_avoided_gbp": damage,
+                    "feasible": not critical,
+                }
+            )
+            diagnostic = Diagnostic(
+                code="over_budget",
+                severity="critical",
+                source="impacts",
+                message="Over budget",
+            )
+            yield (
+                record.model_copy(
+                    update={
+                        "metrics": metrics,
+                        "diagnostics": [diagnostic] if critical else [],
+                    }
+                ),
+                data,
+            )
+
+    async def complete(provider, model, *args, **kwargs):
+        return reply(provider, model, copies=copies)
+
+    monkeypatch.setattr(loop, "complete_json", complete)
+    monkeypatch.setattr(loop, "evaluate_schemes", evaluate)
+    session_id = await loop.run_session(
+        request(rounds=4, strategists=1, schemes_per_call=2), tmp_path
+    )
+    events = read_replay(tmp_path, session_id).events
+    assert events[-1].type == "session.completed"
+    assert [e.round for e in events if e.type == "escalated"] == (
+        [3] if expected else []
+    )
+
+
+@pytest.mark.asyncio
+async def test_escalation_preserves_opus_best_and_shortlist_uses_full_scores(
+    tmp_path, monkeypatch
+):
+    settings = Settings(_env_file=None, data_dir=tmp_path)
+    monkeypatch.setattr(loop, "get_settings", lambda: settings)
+    evaluate_schemes = loop.evaluate_schemes
+    round_number = 0
+    # R1 establishes a best; R2–R3 qualify; Opus improves it in R4.
+    # R5 would improve the pre-Opus best, but not the true historical best.
+    screen_scores = {1: 1, 2: 1, 3: 1, 4: 3, 5: 2.2, 6: 2.1, 7: 2}
+    full_scores = {4: 0.5, 5: 0.9}
+
+    async def complete(provider, model, *args, **kwargs):
+        nonlocal round_number
+        round_number += 1
+        # Distinct canonical geometry per round; both proposals receive the same result.
+        return reply(provider, model, copies=2, crest=18.9 + round_number / 10)
+
+    def evaluate(*args, **kwargs):
+        for record, data in evaluate_schemes(*args, **kwargs):
+            assert record.metrics is not None and record.metrics.feasible
+            proposal_round = int(record.run_id[1:3])
+            metrics = record.metrics.model_copy(
+                update={
+                    "score": (
+                        screen_scores if record.window == "screen" else full_scores
+                    )[proposal_round],
+                    "properties_protected": 0,
+                }
+            )
+            yield record.model_copy(update={"metrics": metrics}), data
+
+    monkeypatch.setattr(loop, "complete_json", complete)
+    monkeypatch.setattr(loop, "evaluate_schemes", evaluate)
+    session_id = await loop.run_session(
+        request(rounds=7, strategists=1, schemes_per_call=2, verify_top=2), tmp_path
+    )
+    events = read_replay(tmp_path, session_id).events
+    assert events[-1].type == "session.completed", events[-1]
+    assert [e.round for e in events if e.type == "escalated"] == [3, 6]
+    assert [
+        e.round
+        for e in events
+        if e.type == "proposals.received" and e.call.provider == "anthropic"
+    ] == [4, 7]
+    assert next(e.run_ids for e in events if e.type == "verification.started") == [
+        "v-b-nothing",
+        "v-r04-s0-0",
+        "v-r05-s0-0",
+    ]
+    assert events[-1].shortlist == ["v-r05-s0-0", "v-r04-s0-0"]

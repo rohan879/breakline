@@ -31,6 +31,7 @@ from breakline.ai.proposer import (
 )
 from breakline.config import get_settings
 from breakline.contracts import (
+    Escalated,
     LlmCall,
     ProposalsReceived,
     ProposerOutput,
@@ -54,6 +55,9 @@ from breakline.session.arms import resolve_arm
 from breakline.session.pipeline import evaluate_schemes, run_baseline
 from breakline.session.store import SessionWriter
 from breakline.sites.sitepack import load
+
+_ESCALATION_MODEL = "claude-opus-5-5"
+_MAX_ESCALATIONS = 2
 
 _STAMP = {"seq": 0, "t": 0}  # SessionWriter replaces these with its event clock.
 
@@ -120,6 +124,12 @@ def _bind_result(record: RunRecord, owner: Scheme, run_id: str) -> RunRecord:
     )
 
 
+@dataclass
+class _StrategistProgress:
+    best_score: float = -math.inf
+    qualifying_rounds: int = 0
+
+
 class _Session:
     def __init__(
         self, info: SessionInfo, writer: SessionWriter, pool: ThreadPoolExecutor
@@ -137,6 +147,9 @@ class _Session:
         self.records: dict[str, RunRecord] = {}
         self.screen_groups: dict[str, _ScreenGroup] = {}
         self.last_round: dict[int, list[str]] = {}
+        self.progress = [_StrategistProgress() for _ in range(self.arm.strategists)]
+        self.escalated: set[int] = set()
+        self.escalation_count = 0
         self.calls: list[LlmCall] = []
         self.rounds = 0
         self.llm_s = 0.0
@@ -307,6 +320,9 @@ class _Session:
             call_started = perf_counter()
             provider = self.arm.provider
             model = self.arm.proposer_model
+            if index in self.escalated:
+                provider = "anthropic"
+                model = _ESCALATION_MODEL
             try:
                 result = await complete_json(
                     provider,
@@ -426,6 +442,58 @@ class _Session:
         self.rounds += 1
         self.llm_s += llm_s
 
+    def _check_escalation(self, round_number: int) -> None:
+        previous, self.escalated = self.escalated, set()
+        # When more slots qualify than the budget permits, use strategist order,
+        # not the order in which their asynchronous calls or runs finished.
+        for index, progress in enumerate(self.progress):
+            # Replay duplicates show only the duplicate diagnostic; use the
+            # canonical evaluation so each proposal gets its real outcome.
+            evaluations = [
+                self.screen_groups[
+                    canonical_key(self.records[run_id].scheme)
+                ].evaluation
+                for run_id in self.last_round.get(index, [])
+            ]
+            best = progress.best_score
+            bad = 0
+            for record in evaluations:
+                assert (
+                    record is not None
+                )  # This round has drained, including duplicates.
+                metrics = record.metrics
+                if metrics is not None and metrics.feasible:
+                    best = max(best, metrics.score)
+                if any(d.severity == "critical" for d in record.diagnostics) or (
+                    metrics is not None and metrics.properties_protected == 0
+                ):
+                    bad += 1
+            improved = best > progress.best_score
+            progress.best_score = best
+            if index in previous or improved or bad < 2:
+                progress.qualifying_rounds = 0
+                continue
+            progress.qualifying_rounds += 1
+            if (
+                progress.qualifying_rounds >= 2
+                and self.escalation_count < _MAX_ESCALATIONS
+            ):
+                self.escalation_count += 1
+                self.escalated.add(index)
+                progress.qualifying_rounds = 0
+                self.writer.emit(
+                    Escalated(
+                        **_STAMP,
+                        round=round_number,
+                        strategist=STRATEGISTS[index].name,
+                        reason=(
+                            f"2 rounds without improvement; {bad} of {len(evaluations)} "
+                            "schemes had critical diagnostics or protected no properties this round"
+                        ),
+                        model=_ESCALATION_MODEL,
+                    )
+                )
+
     async def run(self, cancelled: Callable[[], bool]) -> None:
         base = await self._baseline("screen")
         was_cancelled = cancelled()
@@ -434,6 +502,12 @@ class _Session:
                 break
             await self._round(round_number, base)
             was_cancelled = cancelled()
+            if (
+                self.arm.escalation
+                and not was_cancelled
+                and round_number < self.arm.rounds
+            ):
+                self._check_escalation(round_number)
         top = self._screen_top()[: self.arm.verify_top]
         if was_cancelled:
             shortlist = [r.run_id for r in top]
@@ -456,11 +530,10 @@ class _Session:
             shortlist = [r.run_id for r in verified]
         # The ledger includes retries, fallbacks and missing-usage reservations;
         # proposal call records describe the final attempt only.
-        cost = (
-            {self.arm.provider: self.guard.session_spend(self.info.session_id)}
-            if self.calls
-            else {}
-        )
+        cost = {
+            provider: self.guard.session_spend(self.info.session_id, provider=provider)
+            for provider in sorted({call.provider for call in self.calls})
+        }
         self.writer.emit(
             SessionCompleted(
                 **_STAMP,

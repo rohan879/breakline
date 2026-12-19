@@ -386,3 +386,19 @@ def test_nexus_reservations_are_free_and_do_not_touch_the_ledger(
     guard.reconcile(reservation)
     assert guard.session_spend("s1") == 0.0
     assert not (tmp_path / "spend.json").exists()
+
+
+def test_mixed_provider_session_spend_and_combined_cap(tmp_path):
+    guard = make_guard(tmp_path, max_session_usd=0.15)
+    prompt = dict(session_id="mixed", system="s", user="u")
+    primary = guard.reserve("fireworks", ULTRAFAST_1214, max_tokens=3000, **prompt)
+    guard.reconcile(primary, actual_usd=0.003)
+    opus = guard.reserve("anthropic", CLAUDE_OPUS, max_tokens=7000, **prompt)
+    guard.reconcile(opus, charge_estimate=True)
+    assert guard.session_spend("mixed", provider="fireworks") == pytest.approx(0.003)
+    assert guard.session_spend("mixed", provider="anthropic") == pytest.approx(0.140008)
+    assert guard.session_spend("mixed") == pytest.approx(0.143008)
+    guard.record("fireworks", 0.003, session_id="mixed")
+    with pytest.raises(BudgetExceeded, match="session budget"):
+        guard.reserve("fireworks", ULTRAFAST_1214, max_tokens=3000, **prompt)
+    assert guard.session_reserved("mixed") == 0
