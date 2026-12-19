@@ -9,18 +9,24 @@ import pytest
 from pydantic import TypeAdapter
 from typer.testing import CliRunner
 
+from breakline.baselines.common import scheme_key
+from breakline.baselines.manual import run_manual
 from breakline.cli import app
 from breakline.config import get_settings
 from breakline.contracts import (
     BankElement,
+    Brief,
     PolylineElement,
     Scheme,
+    SchemeOrigin,
     SessionEvent,
     SessionInfo,
+    TemplateElement,
 )
 from breakline.engine import frames
 from breakline.impacts.score import rank_key
 from breakline.schemes.compiler import compile_scheme
+from breakline.schemes.templates import template_catalogue
 from breakline.sites.sitepack import load
 
 EVENT = TypeAdapter(SessionEvent)
@@ -243,6 +249,76 @@ def test_manual_session_invariants_and_verification(
     assert terminal.totals.rounds == 3
     assert terminal.totals.runs == 1 + 3 + 1 + len(scored)
     assert terminal.totals.llm_calls == 0 and terminal.totals.cost_usd == {}
+
+
+def test_scheme_key_distinguishes_template_schemes() -> None:
+    site = load("bewdley")
+    template_ids = sorted(template_catalogue(site))
+
+    def template_only(template_id: str, crest_raise_m: float = 0.0) -> Scheme:
+        return Scheme(
+            scheme_id="t",
+            label="t",
+            template_elements=[
+                TemplateElement(template_id=template_id, crest_raise_m=crest_raise_m)
+            ],
+            origin=SchemeOrigin(kind="user"),
+        )
+
+    first = template_only(template_ids[0])
+    assert scheme_key(first) != scheme_key(template_only(template_ids[1]))
+    assert scheme_key(first) != scheme_key(template_only(template_ids[0], 0.1))
+    assert scheme_key(first) == scheme_key(template_only(template_ids[0]))
+
+
+def test_verification_shortlist_keeps_distinct_template_schemes(
+    tmp_path: Path,
+) -> None:
+    site = load("bewdley")
+    brief = Brief.model_validate_json(
+        (ROOT / "bench" / "briefs" / "B2.json").read_bytes()
+    )
+    first = _scheme_file(
+        tmp_path / "south.json",
+        {
+            "scheme_id": "south-template",
+            "label": "Severnside South template",
+            "template_elements": [
+                {"template_id": "severnside_south", "crest_raise_m": 0.0}
+            ],
+            "origin": {"kind": "user"},
+        },
+    )
+    second = _scheme_file(
+        tmp_path / "north.json",
+        {
+            "scheme_id": "north-template",
+            "label": "Beales Corner North template",
+            "template_elements": [
+                {"template_id": "beales_corner_north", "crest_raise_m": 0.0}
+            ],
+            "origin": {"kind": "user"},
+        },
+    )
+    session = run_manual(
+        site,
+        brief,
+        site.events["nov2000"],
+        tmp_path,
+        [f"{first} {second}", "done"],
+        participant="P1",
+        echo=lambda _line: None,
+    )
+    events, _ = _read(session)
+    runs = {
+        e.record.run_id: e.record
+        for e in events
+        if e.type == "run.completed" and e.round is not None
+    }
+    assert runs["m0000"].metrics is not None and runs["m0000"].metrics.feasible
+    assert runs["m0001"].metrics is not None and runs["m0001"].metrics.feasible
+    verification = next(e for e in events if e.type == "verification.started")
+    assert set(verification.run_ids) == {"v-b-nothing", "v-m0000", "v-m0001"}
 
 
 def test_manual_parse_errors_duplicates_and_done_before_feasible(

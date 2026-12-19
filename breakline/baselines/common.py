@@ -37,11 +37,15 @@ _STAMP = {"seq": 0, "t": 0.0}
 
 def scheme_key(scheme: Scheme) -> str:
     """Canonical key of a scheme's elements (AI §4 deduplication)."""
-    elements = [
-        el.model_dump(mode="json")
+    entries = [
+        ["element", el.model_dump(mode="json")]
         for el in (*scheme.bank_elements, *scheme.polyline_elements)
     ]
-    return json.dumps(sorted(json.dumps(el, sort_keys=True) for el in elements))
+    entries += [
+        ["template", {"template_id": el.template_id, "crest_raise_m": el.crest_raise_m}]
+        for el in scheme.template_elements
+    ]
+    return json.dumps(sorted(json.dumps(entry, sort_keys=True) for entry in entries))
 
 
 def baseline_arm(

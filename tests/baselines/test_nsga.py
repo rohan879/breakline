@@ -164,9 +164,9 @@ def test_repair_redraws_only_failing_slots() -> None:
     # (slot gene 2) is redrawn.
     first = (0.9, 0.9, 0.3, 0.75, 0.0, 0.0, 0.0)
     genes = _genes([first, first])
-    row, scheme = nsga._repair_row(
-        site, genes, catalogue, 0, 1, np.random.default_rng(0)
-    )
+    repaired = nsga._repair_row(site, genes, catalogue, 0, 1, np.random.default_rng(0))
+    row, scheme = repaired.row, repaired.scheme
+    assert not repaired.exhausted
     assert np.array_equal(row[:7], np.array(first))
     assert np.array_equal(row[7:9], np.array(first[:2]))
     assert np.array_equal(row[10:14], np.array(first[3:]))
@@ -180,9 +180,11 @@ def test_repair_redraws_only_failing_slots() -> None:
     # genes are redrawn except the kind gene (slot gene 1), so it stays a bank slot.
     valid_bank = (0.9, 0.5608, 0.7954, 0.4411, 0.0408, 0.1882, 0.0907)
     no_ground = (0.9, 0.0, 0.6, 0.0, 0.3433, 0.0, 0.5)
-    row, scheme = nsga._repair_row(
+    repaired = nsga._repair_row(
         site, _genes([valid_bank, no_ground]), catalogue, 0, 1, np.random.default_rng(0)
     )
+    row, scheme = repaired.row, repaired.scheme
+    assert not repaired.exhausted
     assert np.array_equal(row[:7], np.array(valid_bank))
     assert row[7 + 1] == no_ground[1]
     expected = nsga.decode_scheme(site, _genes([valid_bank]), 0, 1)
@@ -199,9 +201,9 @@ def test_repair_with_no_active_slot_redraws_one_slot() -> None:
         site, genes, catalogue, 0, 1, np.random.default_rng(0)
     )
     assert scheme is None and failing is not None and len(failing) == 1
-    row, scheme = nsga._repair_row(
-        site, genes, catalogue, 0, 1, np.random.default_rng(0)
-    )
+    repaired = nsga._repair_row(site, genes, catalogue, 0, 1, np.random.default_rng(0))
+    row, scheme = repaired.row, repaired.scheme
+    assert not repaired.exhausted
     changed = [
         slot
         for slot in range(4)
@@ -212,6 +214,54 @@ def test_repair_with_no_active_slot_redraws_one_slot() -> None:
         assert row[slot * 7 + 1] == inactive[1]
     assert any(row[slot * 7] > 0.5 for slot in changed)
     assert scheme.bank_elements and compile_scheme(site, scheme).feasible
+
+
+def test_repair_exhaustion_is_flagged(monkeypatch) -> None:
+    site = load("bewdley")
+    catalogue = template_catalogue(site)
+    # A duplicate template slot with the cap exhausted keeps one template and
+    # flags the row instead of silently dropping the repeated slot.
+    genes = _genes([(0.9, 0.9, 0.3, 0.75, 0.0, 0.0, 0.0)] * 2)
+    monkeypatch.setattr(nsga, "MAX_ATTEMPTS", 0)
+    repaired = nsga._repair_row(site, genes, catalogue, 0, 1, np.random.default_rng(0))
+    assert repaired.exhausted
+    assert np.array_equal(repaired.row, genes)
+    assert len(repaired.scheme.template_elements) == 1
+
+    # No active slot with the cap exhausted decodes to the empty scheme.
+    tiny = load("tiny")
+    inactive = _genes([(0.5,) * 7] * 4)
+    repaired = nsga._repair_row(
+        tiny, inactive, template_catalogue(tiny), 0, 1, np.random.default_rng(0)
+    )
+    assert repaired.exhausted
+    assert repaired.scheme.bank_elements == []
+    assert repaired.scheme.template_elements == []
+
+
+def test_nsga_exhausted_rows_get_failed_objectives(tmp_path: Path, monkeypatch) -> None:
+    site = load("tiny")
+    event = site.events["synth"]
+    seen: list[bool] = []
+    real = nsga.objectives
+
+    def spy(record: RunRecord, brief: Brief, *, exhausted: bool = False):
+        seen.append(exhausted)
+        return real(record, brief, exhausted=exhausted)
+
+    monkeypatch.setattr(nsga, "MAX_ATTEMPTS", 0)
+    monkeypatch.setattr(nsga, "objectives", spy)
+    path = nsga.run_nsga(site, TINY_BRIEF, event, tmp_path, sims=16, seed=0)
+    assert len(seen) == 16
+    assert all(seen)
+    events, _ = _read(path)
+    screen_runs = [
+        e.record for e in events if e.type == "run.completed" and e.round is not None
+    ]
+    # A capped row's last decoded scheme is recorded as a normal run.
+    assert len(screen_runs) == 16
+    report = verify_session(path)
+    assert report["ok"] and report["mismatches"] == 0
 
 
 def _record(
@@ -273,6 +323,12 @@ def test_objectives_and_constraints_follow_spec() -> None:
         f, g = nsga.objectives(failed, brief)
         assert f.tolist() == [0.0, 10.0]
         assert g.tolist() == [1e6, 1e6, 1e6]
+
+    # A row that hit the resampling cap gets the same failed objectives even
+    # though its last decoded scheme ran normally.
+    f, g = nsga.objectives(_record(), brief, exhausted=True)
+    assert f.tolist() == [0.0, 10.0]
+    assert g.tolist() == [1e6, 1e6, 1e6]
 
 
 def test_nsga_session_on_tiny(tmp_path: Path) -> None:

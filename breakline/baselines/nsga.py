@@ -64,6 +64,14 @@ class _Slot(NamedTuple):
     failing: bool
 
 
+class RepairedRow(NamedTuple):
+    """A repaired row, its decoded scheme and whether the resampling cap was hit."""
+
+    row: np.ndarray
+    scheme: Scheme
+    exhausted: bool
+
+
 def _pick(gene: float, count: int) -> int:
     return min(int(gene * count), count - 1)
 
@@ -247,13 +255,17 @@ def _repair_row(
     index: int,
     round_: int,
     rng: np.random.Generator,
-) -> tuple[np.ndarray, Scheme]:
-    """Redraw only the failing slots until the row compiles cleanly (IMPACTS §6)."""
+) -> RepairedRow:
+    """Redraw only the failing slots until the row compiles cleanly (IMPACTS §6).
+
+    On exhaustion the last decoded scheme is still returned for the session,
+    with ``exhausted`` set so the row gets the failed objectives.
+    """
     row = np.asarray(row, dtype=np.float64).copy()
     for _ in range(MAX_ATTEMPTS):
         scheme, failing = _check_row(site, row, catalogue, index, round_, rng)
         if scheme is not None:
-            return row, scheme
+            return RepairedRow(row, scheme, False)
         if failing is None:
             row = rng.random(N_GENES)
             continue
@@ -268,7 +280,7 @@ def _repair_row(
                 values = rng.random(GENES_PER_SLOT - 1)
                 row[start] = values[0]
                 row[start + 2 : start + GENES_PER_SLOT] = values[1:]
-    return row, decode_scheme(site, row, index, round_)
+    return RepairedRow(row, decode_scheme(site, row, index, round_), True)
 
 
 def _unstable(record: RunRecord) -> bool:
@@ -279,9 +291,11 @@ def _unstable(record: RunRecord) -> bool:
     return metrics is not None and not math.isfinite(metrics.mass_error_pct)
 
 
-def objectives(record: RunRecord, brief: Brief) -> tuple[np.ndarray, np.ndarray]:
+def objectives(
+    record: RunRecord, brief: Brief, *, exhausted: bool = False
+) -> tuple[np.ndarray, np.ndarray]:
     """NSGA-II objectives (minimise) and constraints (≤ 0) for one screen run."""
-    if not record.simulated or record.metrics is None or _unstable(record):
+    if exhausted or not record.simulated or record.metrics is None or _unstable(record):
         return FAILED_F.copy(), FAILED_G.copy()
     metrics = record.metrics
     values = (
@@ -356,15 +370,13 @@ def run_nsga(
     for round_ in range(1, generations + 1):
         population = algorithm.ask()
         genes = np.asarray(population.get("X"), dtype=np.float64)
-        repaired = np.empty_like(genes)
-        schemes: list[Scheme] = []
-        for i in range(len(genes)):
-            repaired[i], scheme = _repair_row(
-                site, genes[i], catalogue, index + i, round_, rng
-            )
-            schemes.append(scheme)
+        repaired = [
+            _repair_row(site, genes[i], catalogue, index + i, round_, rng)
+            for i in range(len(genes))
+        ]
+        schemes = [item.scheme for item in repaired]
         # The accepted rows replace the drawn genes so offspring inherit them.
-        population.set("X", repaired)
+        population.set("X", np.vstack([item.row for item in repaired]))
         session.begin_round(round_)
         session.propose(round_, schemes)
         records = session.run_schemes(
@@ -372,7 +384,10 @@ def run_nsga(
         )
         # Runs finish out of proposal order; align outcomes with the population rows.
         by_id = {record.run_id: record for record in records}
-        outcomes = [objectives(by_id[scheme.scheme_id], brief) for scheme in schemes]
+        outcomes = [
+            objectives(by_id[scheme.scheme_id], brief, exhausted=item.exhausted)
+            for item, scheme in zip(repaired, schemes, strict=True)
+        ]
         population.set("F", np.vstack([f for f, _ in outcomes]))
         population.set("G", np.vstack([g for _, g in outcomes]))
         algorithm.tell(infills=population)
