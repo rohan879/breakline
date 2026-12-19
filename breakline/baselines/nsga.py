@@ -164,7 +164,9 @@ def _decode_slots(
     return slots
 
 
-def _scheme_from_slots(slots: list[_Slot], index: int, round_: int) -> Scheme:
+def _scheme_from_slots(
+    slots: list[_Slot], index: int, round_: int, strategist: str = "nsga"
+) -> Scheme:
     bank_elements = [
         slot.element
         for slot in slots
@@ -182,18 +184,26 @@ def _scheme_from_slots(slots: list[_Slot], index: int, round_: int) -> Scheme:
         label=f"NSGA-II scheme {index}",
         bank_elements=bank_elements,
         template_elements=template_elements,
-        origin=SchemeOrigin(kind="nsga", strategist="nsga", round=round_),
+        origin=SchemeOrigin(kind="nsga", strategist=strategist, round=round_),
     )
 
 
-def decode_scheme(site: SitePack, genes: np.ndarray, index: int, round_: int) -> Scheme:
+def decode_scheme(
+    site: SitePack,
+    genes: np.ndarray,
+    index: int,
+    round_: int,
+    strategist: str = "nsga",
+) -> Scheme:
     """Decode 4 × 7 genes in [0, 1] to a scheme (IMPACTS §6).
 
     Slots that fail to decode and repeated-template slots are omitted; the
     repair loop redraws them before a scheme is proposed.
     """
     catalogue = template_catalogue(site)
-    return _scheme_from_slots(_decode_slots(site, genes, catalogue), index, round_)
+    return _scheme_from_slots(
+        _decode_slots(site, genes, catalogue), index, round_, strategist
+    )
 
 
 def _check_row(
@@ -203,6 +213,7 @@ def _check_row(
     index: int,
     round_: int,
     rng: np.random.Generator,
+    strategist: str = "nsga",
 ) -> tuple[Scheme | None, set[int] | None]:
     """Return (accepted scheme, None) or (None, failing slots).
 
@@ -214,7 +225,7 @@ def _check_row(
     if not active:
         return None, {int(rng.integers(SLOTS))}
     failing = {i for i, slot in enumerate(slots) if slot.failing}
-    scheme = _scheme_from_slots(slots, index, round_)
+    scheme = _scheme_from_slots(slots, index, round_, strategist)
     if not scheme.bank_elements and not scheme.template_elements:
         return None, failing or set(active)
     if not cheap_checks_pass(site, scheme):
@@ -255,6 +266,7 @@ def _repair_row(
     index: int,
     round_: int,
     rng: np.random.Generator,
+    strategist: str = "nsga",
 ) -> RepairedRow:
     """Redraw only the failing slots until the row compiles cleanly (IMPACTS §6).
 
@@ -263,7 +275,9 @@ def _repair_row(
     """
     row = np.asarray(row, dtype=np.float64).copy()
     for _ in range(MAX_ATTEMPTS):
-        scheme, failing = _check_row(site, row, catalogue, index, round_, rng)
+        scheme, failing = _check_row(
+            site, row, catalogue, index, round_, rng, strategist
+        )
         if scheme is not None:
             return RepairedRow(row, scheme, False)
         if failing is None:
@@ -280,7 +294,7 @@ def _repair_row(
                 values = rng.random(GENES_PER_SLOT - 1)
                 row[start] = values[0]
                 row[start + 2 : start + GENES_PER_SLOT] = values[1:]
-    return RepairedRow(row, decode_scheme(site, row, index, round_), True)
+    return RepairedRow(row, decode_scheme(site, row, index, round_, strategist), True)
 
 
 def _unstable(record: RunRecord) -> bool:
@@ -342,23 +356,33 @@ def run_nsga(
     *,
     sims: int = 128,
     seed: int = 0,
+    arm_id: str = "nsga",
+    initial: np.ndarray | None = None,
 ) -> Path:
-    """Write the seeded NSGA-II baseline session; returns its directory."""
+    """Write the seeded NSGA-II baseline session; returns its directory.
+
+    ``initial`` is an optional (pop_size, N_GENES) seeded initial population
+    (the hybrid arm, IMPACTS §6); ``arm_id`` is the arm recorded in the session.
+    """
     if sims < SCHEMES_PER_ROUND or sims % SCHEMES_PER_ROUND != 0:
         raise ValueError(f"sims must be a positive multiple of {SCHEMES_PER_ROUND}")
     generations = sims // SCHEMES_PER_ROUND
     arm = baseline_arm(
-        "nsga",
+        arm_id,
         rounds=generations,
         schemes_per_call=SCHEMES_PER_ROUND,
         verify_top=4,
         seed=seed,
     )
-    session = BaselineSession(
-        root, brief, arm, f"NSGA-II baseline (seed {seed})", site, event
-    )
+    title = f"{'Hybrid' if arm_id == 'hybrid' else 'NSGA-II'} baseline (seed {seed})"
+    session = BaselineSession(root, brief, arm, title, site, event)
     problem = Problem(n_var=N_GENES, n_obj=2, n_ieq_constr=3, xl=0.0, xu=1.0)
-    algorithm = NSGA2(pop_size=SCHEMES_PER_ROUND, eliminate_duplicates=True)
+    if initial is None:
+        algorithm = NSGA2(pop_size=SCHEMES_PER_ROUND, eliminate_duplicates=True)
+    else:
+        algorithm = NSGA2(
+            pop_size=SCHEMES_PER_ROUND, sampling=initial, eliminate_duplicates=True
+        )
     algorithm.setup(
         problem, termination=("n_gen", generations), seed=seed, verbose=False
     )
@@ -371,7 +395,7 @@ def run_nsga(
         population = algorithm.ask()
         genes = np.asarray(population.get("X"), dtype=np.float64)
         repaired = [
-            _repair_row(site, genes[i], catalogue, index + i, round_, rng)
+            _repair_row(site, genes[i], catalogue, index + i, round_, rng, arm_id)
             for i in range(len(genes))
         ]
         schemes = [item.scheme for item in repaired]

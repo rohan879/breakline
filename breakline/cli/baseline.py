@@ -8,7 +8,7 @@ from pathlib import Path
 
 import typer
 
-from breakline.baselines import manual, nsga, random_search, reference
+from breakline.baselines import hybrid, manual, nsga, random_search, reference
 from breakline.cli._common import not_implemented
 from breakline.config import get_settings
 from breakline.contracts import Brief
@@ -37,7 +37,7 @@ def baseline(
     ),
 ) -> None:
     """Run a baseline and write a session directory."""
-    if method not in {"nothing", "ea", "random", "nsga", "manual"}:
+    if method not in {"nothing", "ea", "random", "nsga", "hybrid", "manual"}:
         not_implemented()
     brief_model = _load_brief_or_exit(brief)
     try:
@@ -85,6 +85,31 @@ def baseline(
             typer.echo("nsga: no feasible scheme")
         else:
             typer.echo(f"nsga: best feasible screen score {best:.4f}")
+    elif method == "hybrid":
+        if sims < 16 or sims % 16 != 0:
+            typer.echo("--sims must be a positive multiple of 16 for hybrid", err=True)
+            raise typer.Exit(code=2)
+        if from_session is None:
+            typer.echo("hybrid needs --from-session", err=True)
+            raise typer.Exit(code=2)
+        try:
+            path = hybrid.run_hybrid(
+                site,
+                brief_model,
+                event,
+                root,
+                from_session,
+                sims=sims,
+                seed=seed,
+            )
+        except (OSError, ValueError) as exc:
+            typer.echo(f"hybrid: {exc}", err=True)
+            raise typer.Exit(code=1)
+        best = nsga.best_feasible_score(path)
+        if best is None:
+            typer.echo("hybrid: no feasible scheme")
+        else:
+            typer.echo(f"hybrid: best feasible screen score {best:.4f}")
     else:
         if participant is None:
             typer.echo("manual needs --participant", err=True)
