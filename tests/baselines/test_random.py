@@ -19,6 +19,7 @@ from breakline.contracts import Brief, SessionEvent, SessionInfo
 from breakline.engine import frames
 from breakline.impacts.score import rank_key
 from breakline.schemes.compiler import MAX_HEIGHT_M, compile_scheme
+from breakline.schemes.templates import CREST_RAISES_M, template_catalogue
 from breakline.sites.sitepack import SitePack, load
 
 EVENT = TypeAdapter(SessionEvent)
@@ -54,6 +55,7 @@ def _read(path: Path) -> tuple[list[SessionEvent], SessionInfo]:
 @pytest.mark.parametrize("site_id", ["tiny", "bewdley"])
 def test_sampler_follows_spec(site_id: str) -> None:
     site = load(site_id)
+    catalogue = template_catalogue(site)
     bank_lengths = {info.bank: info.length_m for info in site.manifest.banks}
     sampled = random_search.sample_schemes(site, 128, seed=0)
     assert len(sampled) == 128
@@ -65,9 +67,23 @@ def test_sampler_follows_spec(site_id: str) -> None:
         assert scheme.origin.strategist == "random"
         assert scheme.origin.round == index // 16 + 1
         assert scheme.polyline_elements == []
-        assert 1 <= len(scheme.bank_elements) <= 4
+        n_t = len(scheme.template_elements)
+        n_b = len(scheme.bank_elements)
+        assert 1 <= n_t + n_b <= 4
+        if n_t == 0:
+            assert 1 <= n_b <= 4
+        else:
+            assert n_t <= min(4, len(catalogue))
+            assert 0 <= n_b <= 4 - n_t
+        if not catalogue:
+            assert scheme.template_elements == []
         assert random_search.cheap_checks_pass(site, scheme)
         assert compile_scheme(site, scheme).feasible
+        template_ids = [element.template_id for element in scheme.template_elements]
+        assert len(template_ids) == len(set(template_ids))
+        for template in scheme.template_elements:
+            assert template.template_id in catalogue
+            assert template.crest_raise_m in CREST_RAISES_M
         for element in scheme.bank_elements:
             assert element.kind in ("wall", "embankment", "demountable")
             assert element.bank in ("left", "right")
@@ -94,6 +110,13 @@ def test_sampler_follows_spec(site_id: str) -> None:
             assert element.crest_m_aod == pytest.approx(
                 round(element.crest_m_aod, 1), abs=1e-9
             )
+    if catalogue:
+        bank_only = sum(1 for s in schemes if not s.template_elements)
+        assert abs(bank_only - 64) <= 16
+        used_ids = {t.template_id for s in schemes for t in s.template_elements}
+        used_raises = {t.crest_raise_m for s in schemes for t in s.template_elements}
+        assert used_ids == set(catalogue)
+        assert used_raises == set(CREST_RAISES_M)
 
 
 def test_sampler_is_deterministic_and_element_counts_in_bounds() -> None:

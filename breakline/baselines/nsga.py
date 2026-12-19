@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 from pydantic import TypeAdapter
@@ -26,6 +27,7 @@ from breakline.baselines.random_search import (
     _bank_lengths,
     _bank_ranges,
     _median_ground,
+    bank_element_ok,
     cheap_checks_pass,
 )
 from breakline.contracts import (
@@ -36,15 +38,30 @@ from breakline.contracts import (
     Scheme,
     SchemeOrigin,
     SessionEvent,
+    TemplateElement,
 )
 from breakline.schemes.compiler import MIN_LENGTH_CELLS, compile_scheme
+from breakline.schemes.templates import (
+    CREST_RAISES_M,
+    TemplateLine,
+    template_catalogue,
+)
 from breakline.sites.sitepack import SitePack
 
 SLOTS = 4
 GENES_PER_SLOT = 7
 N_GENES = SLOTS * GENES_PER_SLOT
+N_RAISE_BINS = len(CREST_RAISES_M)
 FAILED_F = np.array([0.0, 10.0])
 FAILED_G = np.array([1e6, 1e6, 1e6])
+
+
+class _Slot(NamedTuple):
+    """One decoded slot: kind is None for an inactive slot."""
+
+    kind: str | None
+    element: BankElement | TemplateElement | None
+    failing: bool
 
 
 def _pick(gene: float, count: int) -> int:
@@ -63,9 +80,21 @@ def _centre(gene: float, ranges: list[tuple[float, float]]) -> float | None:
     return ranges[-1][1]
 
 
-def _decode_element(site: SitePack, genes: np.ndarray) -> BankElement | None:
+def _decode_element(
+    site: SitePack,
+    genes: np.ndarray,
+    catalogue: dict[str, TemplateLine],
+) -> BankElement | TemplateElement | None:
     """Decode 6 genes (kind, bank, setback, centre, length, height) to an element."""
-    kind = KINDS[_pick(float(genes[0]), len(KINDS))]
+    kind_bins = len(KINDS) + 1 if catalogue else len(KINDS)
+    kind_bin = _pick(float(genes[0]), kind_bins)
+    if kind_bin == len(KINDS):
+        template_ids = sorted(catalogue)
+        return TemplateElement(
+            template_id=template_ids[_pick(float(genes[1]), len(template_ids))],
+            crest_raise_m=CREST_RAISES_M[_pick(float(genes[2]), N_RAISE_BINS)],
+        )
+    kind = KINDS[kind_bin]
     bank = BANKS[_pick(float(genes[1]), len(BANKS))]
     setbacks = site.manifest.setbacks_m
     setback_m = setbacks[_pick(float(genes[2]), len(setbacks))]
@@ -102,23 +131,144 @@ def _decode_element(site: SitePack, genes: np.ndarray) -> BankElement | None:
     )
 
 
-def decode_scheme(site: SitePack, genes: np.ndarray, index: int, round_: int) -> Scheme:
-    """Decode 4 × 7 genes in [0, 1] to a scheme (IMPACTS §6)."""
+def _decode_slots(
+    site: SitePack, genes: np.ndarray, catalogue: dict[str, TemplateLine]
+) -> list[_Slot]:
+    """Decode every slot; a repeated template or a failed bank decode is failing."""
     genes = np.asarray(genes, dtype=np.float64)
-    elements: list[BankElement] = []
+    seen_templates: set[str] = set()
+    slots: list[_Slot] = []
     for slot in range(SLOTS):
         slot_genes = genes[slot * GENES_PER_SLOT : (slot + 1) * GENES_PER_SLOT]
         if slot_genes[0] <= 0.5:
+            slots.append(_Slot(None, None, False))
             continue
-        element = _decode_element(site, slot_genes[1:])
-        if element is not None:
-            elements.append(element)
+        element = _decode_element(site, slot_genes[1:], catalogue)
+        if element is None:
+            slots.append(_Slot("bank", None, True))
+        elif isinstance(element, TemplateElement):
+            duplicate = element.template_id in seen_templates
+            if not duplicate:
+                seen_templates.add(element.template_id)
+            slots.append(_Slot("template", element, duplicate))
+        else:
+            slots.append(_Slot("bank", element, False))
+    return slots
+
+
+def _scheme_from_slots(slots: list[_Slot], index: int, round_: int) -> Scheme:
+    bank_elements = [
+        slot.element
+        for slot in slots
+        if slot.kind == "bank" and isinstance(slot.element, BankElement)
+    ]
+    template_elements = [
+        slot.element
+        for slot in slots
+        if slot.kind == "template"
+        and not slot.failing
+        and isinstance(slot.element, TemplateElement)
+    ]
     return Scheme(
         scheme_id=f"x{index:04}",
         label=f"NSGA-II scheme {index}",
-        bank_elements=elements,
+        bank_elements=bank_elements,
+        template_elements=template_elements,
         origin=SchemeOrigin(kind="nsga", strategist="nsga", round=round_),
     )
+
+
+def decode_scheme(site: SitePack, genes: np.ndarray, index: int, round_: int) -> Scheme:
+    """Decode 4 × 7 genes in [0, 1] to a scheme (IMPACTS §6).
+
+    Slots that fail to decode and repeated-template slots are omitted; the
+    repair loop redraws them before a scheme is proposed.
+    """
+    catalogue = template_catalogue(site)
+    return _scheme_from_slots(_decode_slots(site, genes, catalogue), index, round_)
+
+
+def _check_row(
+    site: SitePack,
+    row: np.ndarray,
+    catalogue: dict[str, TemplateLine],
+    index: int,
+    round_: int,
+    rng: np.random.Generator,
+) -> tuple[Scheme | None, set[int] | None]:
+    """Return (accepted scheme, None) or (None, failing slots).
+
+    ``(None, None)`` means the failure cannot be attributed to slots, so the
+    caller redraws the whole row.
+    """
+    slots = _decode_slots(site, row, catalogue)
+    active = [i for i, slot in enumerate(slots) if slot.kind is not None]
+    if not active:
+        return None, {int(rng.integers(SLOTS))}
+    failing = {i for i, slot in enumerate(slots) if slot.failing}
+    scheme = _scheme_from_slots(slots, index, round_)
+    if not scheme.bank_elements and not scheme.template_elements:
+        return None, failing or set(active)
+    if not cheap_checks_pass(site, scheme):
+        bad = {
+            i
+            for i, slot in enumerate(slots)
+            if slot.kind == "bank"
+            and isinstance(slot.element, BankElement)
+            and not bank_element_ok(site, slot.element)
+        }
+        return None, failing | bad if bad else failing | set(active)
+    compiled = compile_scheme(site, scheme)
+    critical = [d for d in compiled.diagnostics if d.severity == "critical"]
+    if not critical and not failing:
+        return scheme, None
+    # Compiler order is bank elements, then polyline elements, then templates;
+    # baselines have no polylines, and template diagnostics are warnings only.
+    bank_slots = [
+        i
+        for i, slot in enumerate(slots)
+        if slot.kind == "bank" and slot.element is not None
+    ]
+    for diagnostic in critical:
+        if diagnostic.element_index is None or diagnostic.element_index >= len(
+            bank_slots
+        ):
+            return None, None
+        failing.add(bank_slots[diagnostic.element_index])
+    if not failing:
+        return None, None
+    return None, failing
+
+
+def _repair_row(
+    site: SitePack,
+    row: np.ndarray,
+    catalogue: dict[str, TemplateLine],
+    index: int,
+    round_: int,
+    rng: np.random.Generator,
+) -> tuple[np.ndarray, Scheme]:
+    """Redraw only the failing slots until the row compiles cleanly (IMPACTS §6)."""
+    row = np.asarray(row, dtype=np.float64).copy()
+    for _ in range(MAX_ATTEMPTS):
+        scheme, failing = _check_row(site, row, catalogue, index, round_, rng)
+        if scheme is not None:
+            return row, scheme
+        if failing is None:
+            row = rng.random(N_GENES)
+            continue
+        slots = _decode_slots(site, row, catalogue)
+        for slot in sorted(failing):
+            start = slot * GENES_PER_SLOT
+            if slots[slot].kind == "template":
+                # A duplicate template redraws only its selector gene.
+                row[start + 2] = rng.random()
+            else:
+                # Keep the kind gene: a bank slot stays a bank slot.
+                values = rng.random(GENES_PER_SLOT - 1)
+                row[start] = values[0]
+                row[start + 2 : start + GENES_PER_SLOT] = values[1:]
+    return row, decode_scheme(site, row, index, round_)
 
 
 def _unstable(record: RunRecord) -> bool:
@@ -199,6 +349,7 @@ def run_nsga(
         problem, termination=("n_gen", generations), seed=seed, verbose=False
     )
     rng = np.random.default_rng(seed)
+    catalogue = template_catalogue(site)
     session.start()
     candidates: list[RunRecord] = []
     index = 0
@@ -208,17 +359,9 @@ def run_nsga(
         repaired = np.empty_like(genes)
         schemes: list[Scheme] = []
         for i in range(len(genes)):
-            row = genes[i]
-            for _ in range(MAX_ATTEMPTS):
-                scheme = decode_scheme(site, row, index + i, round_)
-                if (
-                    scheme.bank_elements
-                    and cheap_checks_pass(site, scheme)
-                    and compile_scheme(site, scheme).feasible
-                ):
-                    break
-                row = rng.random(N_GENES)
-            repaired[i] = row
+            repaired[i], scheme = _repair_row(
+                site, genes[i], catalogue, index + i, round_, rng
+            )
             schemes.append(scheme)
         # The accepted rows replace the drawn genes so offspring inherit them.
         population.set("X", repaired)

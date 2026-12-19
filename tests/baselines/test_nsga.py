@@ -24,7 +24,8 @@ from breakline.contracts import (
     SessionInfo,
 )
 from breakline.impacts.score import rank_key
-from breakline.schemes.compiler import MAX_HEIGHT_M
+from breakline.schemes.compiler import MAX_HEIGHT_M, compile_scheme
+from breakline.schemes.templates import CREST_RAISES_M, template_catalogue
 from breakline.sites.sitepack import SitePack, load
 from breakline.validation.verify import verify_session
 
@@ -75,7 +76,7 @@ def test_decode_follows_spec(site_id: str) -> None:
         [
             (0.9, 0.0, 0.2, 0.1, 0.5, 0.3, 0.0),
             (0.5, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9),
-            (0.6, 0.99, 0.7, 0.9, 0.5, 0.0, 1.0),
+            (0.6, 0.74, 0.7, 0.9, 0.5, 0.0, 1.0),
         ]
     )
     scheme = nsga.decode_scheme(site, genes, 7, 2)
@@ -116,6 +117,101 @@ def test_all_inactive_slots_decode_to_empty_scheme() -> None:
     site = load("tiny")
     scheme = nsga.decode_scheme(site, _genes([(0.0,) * 7]), 0, 1)
     assert scheme.bank_elements == []
+
+
+def test_template_slot_decode_follows_spec() -> None:
+    site = load("bewdley")
+    template_ids = sorted(template_catalogue(site))
+    assert len(template_ids) == 4
+    # Slot 0: kind bin 3 (template), bank gene -> 2nd template, setback gene -> raise 0.4.
+    # The centre, length and height genes are unused for a template slot.
+    genes = _genes([(0.9, 0.9, 0.3, 0.75, 0.1, 0.2, 0.3)])
+    scheme = nsga.decode_scheme(site, genes, 0, 1)
+    assert scheme.bank_elements == []
+    assert len(scheme.template_elements) == 1
+    template = scheme.template_elements[0]
+    assert template.template_id == template_ids[int(0.3 * 4)]
+    assert template.crest_raise_m == CREST_RAISES_M[int(0.75 * 6)]
+    assert template.crest_raise_m in CREST_RAISES_M
+
+    other = nsga.decode_scheme(
+        site, _genes([(0.9, 0.9, 0.3, 0.75, 0.9, 0.8, 0.7)]), 0, 1
+    )
+    assert other.template_elements == [template]
+
+    # On tiny the catalogue is empty, so the kind gene keeps 3 bins.
+    tiny = load("tiny")
+    tiny_scheme = nsga.decode_scheme(
+        tiny, _genes([(0.9, 0.9, 0.3, 0.75, 0.1, 0.2, 0.3)]), 0, 1
+    )
+    assert tiny_scheme.template_elements == []
+    assert tiny_scheme.bank_elements[0].kind == "demountable"
+
+
+def test_repeated_template_slot_is_failing_and_decodes_once() -> None:
+    site = load("bewdley")
+    genes = _genes([(0.9, 0.9, 0.3, 0.75, 0.0, 0.0, 0.0)] * 2)
+    scheme = nsga.decode_scheme(site, genes, 0, 1)
+    assert len(scheme.template_elements) == 1
+    slots = nsga._decode_slots(site, genes, template_catalogue(site))
+    assert [slot.failing for slot in slots] == [False, True, False, False]
+
+
+def test_repair_redraws_only_failing_slots() -> None:
+    site = load("bewdley")
+    catalogue = template_catalogue(site)
+    # Slot 0 is a valid template; slot 1 repeats it, so only its selector gene
+    # (slot gene 2) is redrawn.
+    first = (0.9, 0.9, 0.3, 0.75, 0.0, 0.0, 0.0)
+    genes = _genes([first, first])
+    row, scheme = nsga._repair_row(
+        site, genes, catalogue, 0, 1, np.random.default_rng(0)
+    )
+    assert np.array_equal(row[:7], np.array(first))
+    assert np.array_equal(row[7:9], np.array(first[:2]))
+    assert np.array_equal(row[10:14], np.array(first[3:]))
+    assert len(scheme.template_elements) == 2
+    assert len({t.template_id for t in scheme.template_elements}) == 2
+    expected = nsga.decode_scheme(site, _genes([first]), 0, 1)
+    assert scheme.template_elements[0] == expected.template_elements[0]
+    assert compile_scheme(site, scheme).feasible
+
+    # Slot 1's bank decode has no ground at setback 0 (profile nulls); its
+    # genes are redrawn except the kind gene (slot gene 1), so it stays a bank slot.
+    valid_bank = (0.9, 0.5608, 0.7954, 0.4411, 0.0408, 0.1882, 0.0907)
+    no_ground = (0.9, 0.0, 0.6, 0.0, 0.3433, 0.0, 0.5)
+    row, scheme = nsga._repair_row(
+        site, _genes([valid_bank, no_ground]), catalogue, 0, 1, np.random.default_rng(0)
+    )
+    assert np.array_equal(row[:7], np.array(valid_bank))
+    assert row[7 + 1] == no_ground[1]
+    expected = nsga.decode_scheme(site, _genes([valid_bank]), 0, 1)
+    assert scheme.bank_elements[0] == expected.bank_elements[0]
+    assert compile_scheme(site, scheme).feasible
+
+
+def test_repair_with_no_active_slot_redraws_one_slot() -> None:
+    site = load("tiny")
+    catalogue = template_catalogue(site)
+    inactive = (0.5,) * 7
+    genes = _genes([inactive] * 4)
+    scheme, failing = nsga._check_row(
+        site, genes, catalogue, 0, 1, np.random.default_rng(0)
+    )
+    assert scheme is None and failing is not None and len(failing) == 1
+    row, scheme = nsga._repair_row(
+        site, genes, catalogue, 0, 1, np.random.default_rng(0)
+    )
+    changed = [
+        slot
+        for slot in range(4)
+        if not np.array_equal(row[slot * 7 : (slot + 1) * 7], np.array(inactive))
+    ]
+    assert changed
+    for slot in changed:
+        assert row[slot * 7 + 1] == inactive[1]
+    assert any(row[slot * 7] > 0.5 for slot in changed)
+    assert scheme.bank_elements and compile_scheme(site, scheme).feasible
 
 
 def _record(

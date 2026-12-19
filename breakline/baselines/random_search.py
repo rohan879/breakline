@@ -21,12 +21,18 @@ from breakline.contracts import (
     Event,
     Scheme,
     SchemeOrigin,
+    TemplateElement,
 )
 from breakline.schemes.compiler import (
     MAX_ELEMENTS,
     MAX_HEIGHT_M,
     MIN_LENGTH_CELLS,
     compile_scheme,
+)
+from breakline.schemes.templates import (
+    CREST_RAISES_M,
+    TemplateLine,
+    template_catalogue,
 )
 from breakline.sites.sitepack import SitePack
 
@@ -37,6 +43,7 @@ MIN_LENGTH_M = 48.0
 MAX_LENGTH_M = 600.0
 MIN_CREST_ABOVE_GROUND_M = 0.3
 MAX_ATTEMPTS = 5000
+TEMPLATE_PROBABILITY = 0.5
 
 
 class SampledScheme(NamedTuple):
@@ -141,23 +148,28 @@ def _inside_bbox(site: SitePack, x: float, y: float) -> bool:
     return grid.x0 <= x <= x_max and y_min <= y <= grid.y_top
 
 
-def cheap_checks_pass(site: SitePack, scheme: Scheme) -> bool:
-    """True if the scheme passes compiler steps 1–2 (ENGINE §6)."""
-    elements = [*scheme.bank_elements, *scheme.polyline_elements]
-    if len(elements) > MAX_ELEMENTS:
-        return False
+def bank_element_ok(site: SitePack, element: BankElement) -> bool:
+    """True if one bank element passes compiler steps 1–2 (ENGINE §6)."""
     grid = site.manifest.grid
     bank_lengths = _bank_lengths(site)
     min_length = MIN_LENGTH_CELLS * grid.dx
+    if element.setback_m not in site.manifest.setbacks_m:
+        return False
+    if not (0.0 <= element.from_ch_m < element.to_ch_m <= bank_lengths[element.bank]):
+        return False
+    if element.to_ch_m - element.from_ch_m < min_length - 1e-9:
+        return False
+    return True
+
+
+def cheap_checks_pass(site: SitePack, scheme: Scheme) -> bool:
+    """True if the scheme passes compiler steps 1–2 (ENGINE §6)."""
+    elements = [*scheme.bank_elements, *scheme.polyline_elements]
+    if len(elements) + len(scheme.template_elements) > MAX_ELEMENTS:
+        return False
     for element in elements:
         if isinstance(element, BankElement):
-            if element.setback_m not in site.manifest.setbacks_m:
-                return False
-            if not (
-                0.0 <= element.from_ch_m < element.to_ch_m <= bank_lengths[element.bank]
-            ):
-                return False
-            if element.to_ch_m - element.from_ch_m < min_length - 1e-9:
+            if not bank_element_ok(site, element):
                 return False
         else:
             for x, y in element.coords:
@@ -172,16 +184,44 @@ def _compiles_clean(site: SitePack, scheme: Scheme) -> bool:
 
 
 def _sample_scheme(
-    site: SitePack, rng: random.Random, index: int, round_: int
+    site: SitePack,
+    rng: random.Random,
+    index: int,
+    round_: int,
+    catalogue: dict[str, TemplateLine],
 ) -> SampledScheme:
     """Sample one scheme, rejecting and resampling until it compiles cleanly."""
+    # The element mix is fixed per scheme, so rejection never changes an
+    # element's type (template vs bank). An empty catalogue draws nothing here,
+    # so the tiny stream is unchanged.
+    if catalogue:
+        n_templates = (
+            0
+            if rng.random() < TEMPLATE_PROBABILITY
+            else rng.randint(1, min(4, len(catalogue)))
+        )
+    else:
+        n_templates = 0
+    template_ids = list(catalogue)
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        count = rng.randint(1, 4)
-        elements = [_sample_element(rng, site) for _ in range(count)]
+        if n_templates:
+            templates = [
+                TemplateElement(
+                    template_id=template_id,
+                    crest_raise_m=rng.choice(CREST_RAISES_M),
+                )
+                for template_id in rng.sample(template_ids, n_templates)
+            ]
+            bank_count = rng.randint(0, 4 - n_templates)
+        else:
+            templates = []
+            bank_count = rng.randint(1, 4)
+        elements = [_sample_element(rng, site) for _ in range(bank_count)]
         scheme = Scheme(
             scheme_id=f"x{index:04}",
             label=f"Random scheme {index}",
             bank_elements=elements,
+            template_elements=templates,
             origin=SchemeOrigin(kind="random", strategist="random", round=round_),
         )
         if cheap_checks_pass(site, scheme) and _compiles_clean(site, scheme):
@@ -192,8 +232,9 @@ def _sample_scheme(
 def sample_schemes(site: SitePack, sims: int, seed: int) -> list[SampledScheme]:
     """Sample ``sims`` schemes, in proposal order, deterministic for a seed."""
     rng = random.Random(seed)
+    catalogue = template_catalogue(site)
     return [
-        _sample_scheme(site, rng, index, index // SCHEMES_PER_ROUND + 1)
+        _sample_scheme(site, rng, index, index // SCHEMES_PER_ROUND + 1, catalogue)
         for index in range(sims)
     ]
 
