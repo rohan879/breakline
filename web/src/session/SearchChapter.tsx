@@ -17,7 +17,6 @@ import {
   failureReasons,
   feasibleSummary,
   featuredFailedRun,
-  lineLength,
   lineMidpoint,
   payoffSentence,
   roundStrip,
@@ -119,8 +118,19 @@ export function SearchChapter({ sessionId }: SearchChapterProps) {
     if (labelRun === null) return null;
     const lines = runLines(labelRun);
     if (lines.length === 0) return null;
-    return { xy: lineMidpoint(lines[0]!), length: lines.reduce((n, l) => n + lineLength(l), 0) };
+    return { xy: lineMidpoint(lines[0]!) };
   }, [labelRun]);
+  // The scheme's own name carries its length; the lens adds only the verdict or counts.
+  const labelDetail =
+    labelRun === null
+      ? null
+      : labelRun.metrics?.feasible
+        ? counts.feasible === 1
+          ? "The only line that passed"
+          : null
+        : labelRun.metrics !== null
+          ? `${labelRun.metrics.properties_protected} stay dry · ${labelRun.metrics.properties_newly_flooded} newly flooded`
+          : null;
 
   if (load === "error") {
     return (
@@ -214,13 +224,7 @@ export function SearchChapter({ sessionId }: SearchChapterProps) {
               {labelRun.metrics?.feasible ? "Best" : labelRun.simulated ? "Failed the brief" : "Not simulated"}:{" "}
               {labelRun.scheme.label ?? labelRun.run_id}
             </p>
-            <p className="text-mist">
-              {Math.round(label.length)} m
-              {labelRun.metrics?.feasible && counts.feasible === 1 ? " · the only line that passed" : ""}
-              {labelRun.metrics !== null && !labelRun.metrics.feasible
-                ? ` · ${labelRun.metrics.properties_protected} stay dry · ${labelRun.metrics.properties_newly_flooded} newly flooded`
-                : ""}
-            </p>
+            {(labelDetail !== null) && <p className="text-mist">{labelDetail}</p>}
           </div>
         </Anchored>
       )}

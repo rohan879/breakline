@@ -1,4 +1,3 @@
-import { formatScore } from "../lib/format";
 import type { SessionView } from "../lib/reducer";
 import { bestFeasibleRun } from "../session/search";
 import { finalBest, type RaceSummary, type SessionClock } from "./model";
@@ -7,8 +6,9 @@ function secs(t: number): string {
   return `${t.toFixed(1)} s`;
 }
 
-function props(n: number): string {
-  return `${n} ${n === 1 ? "property" : "properties"}`;
+function homes(n: number): string {
+  if (n === 0) return "no homes";
+  return `${n} ${n === 1 ? "home" : "homes"}`;
 }
 
 /** Properties kept dry by the run that set the target (the side whose final best equals it). */
@@ -27,8 +27,10 @@ export function targetProtected(
 }
 
 /**
- * The race's explanatory line: what the target is, what it protects, and the
- * speed comparison only when WEB §4.5 allows one (two unequal positive times).
+ * The race's explanatory line in plain words (the target score stays on the
+ * chart axis): what the defence that sets the target protects, when each
+ * model reached it, and a speed multiple only when WEB §4.5 allows one (two
+ * unequal positive times).
  */
 export function raceNote(
   summary: RaceSummary,
@@ -40,27 +42,40 @@ export function raceNote(
 ): string {
   const { target, a, b } = summary;
   if (target === null) {
-    return "Neither model found a feasible line, so there is no target to race to.";
+    return "Neither model found a defence that meets the brief, so there is no target to race to.";
   }
-  const score = formatScore(target).replace("-", "−");
+  const protects = protectedByTarget === null ? "" : `protects ${homes(protectedByTarget)}`;
   const what =
     feasibleA && feasibleB
-      ? `Target ${score} is the lower of the two models' best feasible scores`
-      : `Target ${score} is the best feasible score either model found`;
-  const protects = protectedByTarget === null ? "" : `, and it protects ${props(protectedByTarget)}`;
-  return `${what}${protects}. ${speedNote(a, b, nameA, nameB)}`;
+      ? protects === ""
+        ? "Both models found defences that meet the brief; the target is the stronger one."
+        : `Both models found defences that meet the brief; the target is the stronger one, and it ${protects}.`
+      : protects === ""
+        ? "The only defence either model found that meets the brief."
+        : `The only defence either model found that meets the brief ${protects}.`;
+  return `${what} ${timingNote(a, b, nameA, nameB, feasibleA && feasibleB)}`;
 }
 
-function speedNote(a: SessionClock, b: SessionClock, nameA: string, nameB: string): string {
-  if (a.reachedT === null && b.reachedT === null) return "No speed multiple: neither reached it.";
-  if (a.reachedT === null) return `No speed multiple: ${nameA} never reached it.`;
-  if (b.reachedT === null) return `No speed multiple: ${nameB} never reached it.`;
-  if (a.reachedT <= 0 || b.reachedT <= 0 || a.reachedT === b.reachedT) {
-    return `Both reached it (${secs(a.reachedT)} vs ${secs(b.reachedT)}); no speed multiple.`;
+function timingNote(
+  a: SessionClock,
+  b: SessionClock,
+  nameA: string,
+  nameB: string,
+  bothFeasible: boolean,
+): string {
+  const aReached = a.reachedT !== null;
+  const bReached = b.reachedT !== null;
+  if (aReached && bReached) {
+    const base = `${nameA} reached it at ${secs(a.reachedT!)}; ${nameB} at ${secs(b.reachedT!)}.`;
+    if (a.reachedT! <= 0 || b.reachedT! <= 0 || a.reachedT === b.reachedT) return base;
+    const faster = a.reachedT! < b.reachedT! ? nameA : nameB;
+    const ratio = Math.max(a.reachedT!, b.reachedT!) / Math.min(a.reachedT!, b.reachedT!);
+    return `${base} ${faster} got there ${ratio.toFixed(1)}× sooner.`;
   }
-  const faster = a.reachedT < b.reachedT ? nameA : nameB;
-  const ratio = Math.max(a.reachedT, b.reachedT) / Math.min(a.reachedT, b.reachedT);
-  return `${faster} reached it ${ratio.toFixed(1)}× sooner (${secs(a.reachedT)} vs ${secs(b.reachedT)}).`;
+  const verb = bothFeasible ? "reached it" : "found it";
+  if (aReached) return `${nameA} ${verb} at ${secs(a.reachedT!)}; ${nameB} never did.`;
+  if (bReached) return `${nameB} ${verb} at ${secs(b.reachedT!)}; ${nameA} never did.`;
+  return "Neither model reached it.";
 }
 
 export interface SideResult {

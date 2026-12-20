@@ -4,26 +4,38 @@ import { raceNote, sideResult } from "./copy";
 import type { RaceSummary } from "./model";
 
 describe("race note (WEB §4.5)", () => {
-  it("names the target, what it protects and why no speed multiple shows", () => {
+  it("says in plain words what the target protects and who reached it", () => {
     const summary: RaceSummary = { target: -0.0901, a: { reachedT: 29.4, endT: 54.2 }, b: { reachedT: null, endT: 53.7 } };
-    expect(raceNote(summary, "Ultra-fast", "Standard", true, false, 0)).toBe(
-      "Target −0.09 is the best feasible score either model found, and it protects 0 properties. No speed multiple: Standard never reached it.",
+    const note = raceNote(summary, "Ultra-fast", "Standard", true, false, 0);
+    expect(note).toBe(
+      "The only defence either model found that meets the brief protects no homes. Ultra-fast found it at 29.4 s; Standard never did.",
+    );
+    // The score belongs on the chart axis, not in the sentence.
+    expect(note).not.toContain("0.09");
+  });
+
+  it("counts homes and swaps the names when the second side found it", () => {
+    const summary: RaceSummary = { target: 1, a: { reachedT: null, endT: 50 }, b: { reachedT: 12, endT: 50 } };
+    expect(raceNote(summary, "Ultra-fast", "Standard", false, true, 1)).toBe(
+      "The only defence either model found that meets the brief protects 1 home. Standard found it at 12.0 s; Ultra-fast never did.",
     );
   });
 
   it("shows a multiple only for two unequal positive times", () => {
     const both: RaceSummary = { target: 1, a: { reachedT: 10, endT: 50 }, b: { reachedT: 32, endT: 50 } };
     expect(raceNote(both, "Ultra-fast", "Standard", true, true, 3)).toBe(
-      "Target 1.00 is the lower of the two models' best feasible scores, and it protects 3 properties. Ultra-fast reached it 3.2× sooner (10.0 s vs 32.0 s).",
+      "Both models found defences that meet the brief; the target is the stronger one, and it protects 3 homes. Ultra-fast reached it at 10.0 s; Standard at 32.0 s. Ultra-fast got there 3.2× sooner.",
     );
     const equal: RaceSummary = { target: 1, a: { reachedT: 10, endT: 50 }, b: { reachedT: 10, endT: 50 } };
-    expect(raceNote(equal, "A", "B", true, true, null)).toContain("no speed multiple");
+    expect(raceNote(equal, "A", "B", true, true, null)).toBe(
+      "Both models found defences that meet the brief; the target is the stronger one. A reached it at 10.0 s; B at 10.0 s.",
+    );
   });
 
   it("has no target without a feasible run", () => {
     const none: RaceSummary = { target: null, a: { reachedT: null, endT: 50 }, b: { reachedT: null, endT: 50 } };
     expect(raceNote(none, "A", "B", false, false, null)).toBe(
-      "Neither model found a feasible line, so there is no target to race to.",
+      "Neither model found a defence that meets the brief, so there is no target to race to.",
     );
   });
 });
