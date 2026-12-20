@@ -14,7 +14,7 @@ import {
 } from "./Sections";
 import type { NormalisedEvidenceSummary } from "./types";
 
-async function loadSummary(
+export async function loadSummary(
   url: string,
   signal: AbortSignal,
 ): Promise<NormalisedEvidenceSummary | null> {
@@ -91,7 +91,7 @@ export function EvidencePage() {
   );
 }
 
-function Results({ summary, base }: { summary: NormalisedEvidenceSummary; base: string }) {
+export function Results({ summary, base }: { summary: NormalisedEvidenceSummary; base: string }) {
   const props = { summary, base };
   const hasCosts = summary.cost_calibration !== null || summary.ai_contribution.length > 0;
   const noTrial = summary.claims.some((claim) => claimStatus(claim, false) === "not measured");

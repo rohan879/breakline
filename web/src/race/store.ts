@@ -3,7 +3,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import type { SessionInfo } from "../contracts";
 import type { DataSource } from "../datasource";
 import { parseEventsJsonl } from "../datasource/replay";
-import { initialSessionView, reduce, type SessionView } from "../lib/reducer";
+import { initialSessionView, reduce, reduceAll, type SessionView } from "../lib/reducer";
 import type { ReplaySpeed } from "../session/store";
 import {
   clockAt,
@@ -33,9 +33,14 @@ export interface RaceState {
   readonly endB: number;
   /** Target and time to target from the full event logs. */
   readonly summary: RaceSummary | null;
+  /** Each whole recording reduced, for end-of-race counts. */
+  readonly finalA: SessionView | null;
+  readonly finalB: SessionView | null;
   start(): Promise<void>;
   stop(): void;
   setSpeed(speed: ReplaySpeed): void;
+  /** Replays both sessions from t = 0 at the current speed. */
+  restart(): void;
 }
 
 export type RaceStore = StoreApi<RaceState>;
@@ -115,6 +120,8 @@ export function createRaceStore(
       endA: 0,
       endB: 0,
       summary: null,
+      finalA: null,
+      finalB: null,
 
       start: async () => {
         if (started && !stopped) {
@@ -153,6 +160,8 @@ export function createRaceStore(
             endA: eventsA[eventsA.length - 1]?.t ?? 0,
             endB: eventsB[eventsB.length - 1]?.t ?? 0,
             summary: raceSummary(eventsA, eventsB),
+            finalA: reduceAll(eventsA),
+            finalB: reduceAll(eventsB),
           });
           run(g, get().speed);
         } catch (error) {
@@ -166,6 +175,13 @@ export function createRaceStore(
         stopped = true;
         generation++;
         cancelLoop();
+      },
+
+      restart: () => {
+        if (started && !stopped && loaded) {
+          set({ viewA: initialSessionView(), viewB: initialSessionView(), clockT: 0 });
+          run(generation, get().speed);
+        }
       },
 
       setSpeed: (speed) => {
