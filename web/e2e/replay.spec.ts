@@ -69,7 +69,7 @@ test("replay site plays the first showcase session with no backend", async ({
   await page.getByRole("button", { name: "∞" }).click();
 
   await expect(page.locator(".recharts-line-dots circle").first()).toBeVisible();
-  await expect(page.getByText("No feasible run yet.")).toHaveCount(0);
+  await expect(page.getByText("No feasible scheme yet")).toHaveCount(0);
 
   const previousRound = page.getByRole("button", { name: "Previous round" });
   while (await previousRound.isEnabled()) {

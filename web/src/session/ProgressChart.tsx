@@ -13,6 +13,7 @@ import type { DataSource } from "../datasource";
 import type { SessionView } from "../lib/reducer";
 import {
   MAIN_KEY,
+  chartHasData,
   chartPoints,
   chartXLabel,
   comparisonKey,
@@ -81,6 +82,7 @@ export function ProgressChart({ view, source }: ProgressChartProps) {
   }, [source, info]);
 
   const rows = mergeChartData(mainPoints, mainEnd, comparisons, x);
+  const hasData = chartHasData(mainPoints, comparisons);
 
   // Dots only on a series' own best points, never on carried rows.
   const makeDot =
@@ -145,8 +147,8 @@ export function ProgressChart({ view, source }: ProgressChartProps) {
         </button>
       </div>
 
-      {rows.length === 0 ? (
-        <p className="text-xs text-muted">No feasible run yet.</p>
+      {!hasData ? (
+        <p className="text-xs text-muted">No feasible scheme yet</p>
       ) : (
         <div className="h-32 w-full text-xs">
           <ResponsiveContainer width="100%" height="100%">
@@ -240,7 +242,7 @@ export function ProgressChart({ view, source }: ProgressChartProps) {
           </ResponsiveContainer>
         </div>
       )}
-      {rows.length > 0 && comparisons.length > 0 && (
+      {hasData && comparisons.length > 0 && (
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted">
           <span className="flex items-center gap-1">
             <span className="inline-block h-0.5 w-4 bg-ultrafast" />

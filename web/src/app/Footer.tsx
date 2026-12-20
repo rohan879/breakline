@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 import { DISCLAIMER } from "../content/disclaimer";
 import { dataSource } from "../datasource";
-import { loadAttribution } from "./attribution";
+import { attributionRoute, loadAttribution } from "./attribution";
 
 export function Footer() {
+  const { pathname, search } = useLocation();
   const [lines, setLines] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
-    loadAttribution(dataSource)
+    loadAttribution(dataSource, attributionRoute(pathname, search))
       .then((loaded) => {
         if (!cancelled) {
           setLines(loaded);
@@ -21,7 +23,7 @@ export function Footer() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [pathname, search]);
 
   return (
     <footer className="border-t border-panel px-6 py-3 text-xs text-muted">

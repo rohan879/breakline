@@ -55,7 +55,7 @@ describe("session view selection", () => {
     expect(nextPinnedRound(2, 3)).toBeNull();
   });
 
-  it("falls back to the first finished run when none is feasible", () => {
+  it("picks the best-scoring simulated run when none is feasible", () => {
     const view = reduceAll(loadRecordedFixture());
     const noFeasible = {
       ...view,
@@ -70,6 +70,60 @@ describe("session view selection", () => {
         ]),
       ),
     };
-    expect(selectedRunId(noFeasible, 1, null)).toBe("outside-wall");
+    // west-wall scores −0.035, ahead of east-wall (−0.21); outside-wall is
+    // the round's first finished run but was never simulated.
+    expect(selectedRunId(noFeasible, 1, null)).toBe("west-wall");
+  });
+
+  it("never defaults to a not-simulated duplicate when a simulated run exists", () => {
+    const view = reduceAll(loadRecordedFixture());
+    const template = view.runs["east-wall"]!;
+    const duplicate = {
+      ...template,
+      run_id: "dup",
+      simulated: false,
+      metrics: { ...template.metrics!, score: 9, feasible: false },
+    };
+    const infeasible = {
+      ...template,
+      run_id: "sim-low",
+      simulated: true,
+      metrics: { ...template.metrics!, score: -1, feasible: false },
+    };
+    const higher = {
+      ...template,
+      run_id: "sim-high",
+      simulated: true,
+      metrics: { ...template.metrics!, score: -0.5, feasible: false },
+    };
+    const viewWith = {
+      ...view,
+      runs: { dup: duplicate, "sim-low": infeasible, "sim-high": higher },
+      rounds: [
+        { ...view.rounds[0]!, runIds: ["dup", "sim-low", "sim-high"] },
+      ],
+    };
+    // The duplicate has the highest score but is not simulated.
+    expect(selectedRunId(viewWith, 1, null)).toBe("sim-high");
+
+    // Without metrics on any simulated run, still prefer a simulated run.
+    const noMetrics = {
+      ...viewWith,
+      runs: {
+        dup: duplicate,
+        "sim-low": { ...infeasible, metrics: null },
+        "sim-high": { ...higher, metrics: null },
+      },
+      rounds: [{ ...view.rounds[0]!, runIds: ["dup", "sim-low"] }],
+    };
+    expect(selectedRunId(noMetrics, 1, null)).toBe("sim-low");
+
+    // With no simulated run at all, fall back to the first finished run.
+    const onlyDuplicate = {
+      ...viewWith,
+      runs: { dup: duplicate },
+      rounds: [{ ...view.rounds[0]!, runIds: ["dup"] }],
+    };
+    expect(selectedRunId(onlyDuplicate, 1, null)).toBe("dup");
   });
 });

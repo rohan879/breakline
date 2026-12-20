@@ -219,13 +219,23 @@ function RunDetail({
             {run.round !== null ? ` · round ${run.round}` : ""}
           </div>
         </div>
-        <button
-          type="button"
-          className="shrink-0 rounded border border-panel px-2 py-0.5 text-xs text-text"
-          onClick={onExport}
-        >
-          Export
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          {wantsFrames && sessionId !== undefined && (
+            <a
+              href={`#/hero/${encodeURIComponent(sessionId)}?run=${encodeURIComponent(runId)}`}
+              className="rounded border border-panel px-2 py-0.5 text-xs text-text"
+            >
+              Open in 3D
+            </a>
+          )}
+          <button
+            type="button"
+            className="rounded border border-panel px-2 py-0.5 text-xs text-text"
+            onClick={onExport}
+          >
+            Export
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-1 text-xs">

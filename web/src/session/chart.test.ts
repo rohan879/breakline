@@ -14,6 +14,7 @@ import type {
 import { reduceAll } from "../lib/reducer";
 import {
   MAIN_KEY,
+  chartHasData,
   chartPoints,
   chartXLabel,
   comparisonKey,
@@ -156,6 +157,25 @@ describe("progress chart data", () => {
   it("labels both x measures", () => {
     expect(chartXLabel("t")).toBe("Seconds since start");
     expect(chartXLabel("sims")).toBe("Simulations");
+  });
+
+  it("has no data when there is no best point and no comparison line", () => {
+    // Round markers alone (no feasible run yet) still make rows, but the
+    // chart shows its empty state instead of an empty plot.
+    const markers = [{ round: 1, t: 2, sims: 1 }];
+    const rows = mergeChartData([], mainSeriesEnd([], markers, "t"), [], "t");
+    expect(rows.length).toBeGreaterThan(0);
+    expect(chartHasData([], [])).toBe(false);
+    expect(chartHasData([{ t: 1, sims: 1, score: -0.1 }], [])).toBe(true);
+    expect(
+      chartHasData([], [
+        {
+          sessionId: "other",
+          arm: "standard",
+          points: [{ t: 1, sims: 1, score: -0.2 }],
+        },
+      ]),
+    ).toBe(true);
   });
 });
 

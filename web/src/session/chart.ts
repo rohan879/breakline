@@ -119,6 +119,17 @@ export interface ComparisonLine {
   points: ChartPoint[];
 }
 
+/**
+ * Whether the progress chart has anything to draw: a best point on the main
+ * line or a comparison line. Round markers alone are not a series.
+ */
+export function chartHasData(
+  main: readonly ChartPoint[],
+  comparisons: readonly ComparisonLine[],
+): boolean {
+  return main.length > 0 || comparisons.length > 0;
+}
+
 /** Data key of the main best-so-far line in the chart rows. */
 export const MAIN_KEY = "main";
 

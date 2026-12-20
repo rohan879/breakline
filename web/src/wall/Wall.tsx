@@ -165,7 +165,7 @@ export function Wall({
           ▶
         </button>
         {baselineSlot && (
-          <div className="ml-auto w-16">
+          <div className="ml-auto h-24 w-40">
             <Tile
               slot={baselineSlot}
               bitmaps={store?.bitmaps(baselineSlot.run!.run_id) ?? null}

@@ -1,5 +1,5 @@
 import type { SessionView } from "../lib/reducer";
-import { bestRunOfRound } from "../wall/layout";
+import { bestRunOfRound, bestScoringRunOfRound } from "../wall/layout";
 
 /** Highest round number seen so far (at least 1). */
 export function latestRound(view: SessionView): number {
@@ -39,7 +39,9 @@ export function nextPinnedRound(round: number, latest: number): number | null {
 
 /**
  * Run shown in Detail: the selected run while it is in the view, else the
- * round's best feasible run, else the round's first finished run.
+ * round's best feasible run, else the round's best-scoring simulated run,
+ * else the round's first finished simulated run, else its first finished
+ * run. A not-simulated duplicate never wins over a simulated run.
  */
 export function selectedRunId(
   view: SessionView,
@@ -53,11 +55,14 @@ export function selectedRunId(
   if (best !== undefined) {
     return best;
   }
-  const roundInfo = view.rounds.find((entry) => entry.round === round);
-  for (const runId of roundInfo?.runIds ?? []) {
-    if (view.runs[runId] !== undefined) {
-      return runId;
-    }
+  const scoring = bestScoringRunOfRound(view, round);
+  if (scoring !== undefined) {
+    return scoring;
   }
-  return null;
+  const roundInfo = view.rounds.find((entry) => entry.round === round);
+  const finished = (roundInfo?.runIds ?? []).filter(
+    (runId) => view.runs[runId] !== undefined,
+  );
+  const simulated = finished.find((runId) => view.runs[runId]!.simulated);
+  return simulated ?? finished[0] ?? null;
 }

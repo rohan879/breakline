@@ -163,9 +163,10 @@ function baselineOrder(run: WallRun, fallbackIndex: number): number {
  * tie. Duplicates (`simulated = false`, metrics copied from the original)
  * render as not-simulated tiles, so they never take the highlight.
  */
-export function bestRunOfRound(
+function bestSimulatedRunOfRound(
   view: SessionView,
   round: number,
+  feasibleOnly: boolean,
 ): string | undefined {
   const roundInfo = view.rounds.find((entry) => entry.round === round);
   if (!roundInfo) {
@@ -174,12 +175,10 @@ export function bestRunOfRound(
   let best: WallRun | undefined;
   for (const runId of roundInfo.runIds) {
     const run = view.runs[runId];
-    if (
-      !run ||
-      !run.simulated ||
-      run.metrics === null ||
-      !run.metrics.feasible
-    ) {
+    if (!run || !run.simulated || run.metrics === null) {
+      continue;
+    }
+    if (feasibleOnly && !run.metrics.feasible) {
       continue;
     }
     if (
@@ -191,6 +190,29 @@ export function bestRunOfRound(
     }
   }
   return best?.run_id;
+}
+
+/**
+ * Best feasible simulated run of the round: highest score, earliest t on a
+ * tie. Duplicates (`simulated = false`, metrics copied from the original)
+ * render as not-simulated tiles, so they never take the highlight.
+ */
+export function bestRunOfRound(
+  view: SessionView,
+  round: number,
+): string | undefined {
+  return bestSimulatedRunOfRound(view, round, true);
+}
+
+/**
+ * Best-scoring simulated run of the round (feasible or not): highest score,
+ * earliest t on a tie. Ignores not-simulated duplicates.
+ */
+export function bestScoringRunOfRound(
+  view: SessionView,
+  round: number,
+): string | undefined {
+  return bestSimulatedRunOfRound(view, round, false);
 }
 
 function makeSlot(
