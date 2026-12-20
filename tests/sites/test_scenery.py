@@ -70,9 +70,17 @@ def test_extract_trees_filters_buildings_water_and_thins() -> None:
         assert not building[r_idx, c_idx]
         assert not water[r_idx, c_idx]
         assert h >= 3.0
-        assert 1.0 <= r <= 4.5
+        assert 1.5 <= r <= 5.0
     assert max(t[2] for t in trees) == 12.0  # the tallest pixel is kept in its cell
     assert all(round(r, 1) == r for _, _, _, r in trees)
+
+    # Isolated garden trees: short ones are dropped, tall ones kept.
+    fz[45, 45] = dtm[45, 45] + 4.0
+    fz[50, 5] = dtm[50, 5] + 8.0
+    garden = extract_trees(fz, dtm, transform, building_mask=building, water_mask=water)
+    pts = {(round(x, 1), round(y, 1)) for x, y, _h, _r in garden}
+    assert (45.5, 60.0 - 45.5) not in pts
+    assert (5.5, 60.0 - 50.5) in pts
 
     # Small cap forces wider cells and fewer points, still deterministic.
     capped = extract_trees(

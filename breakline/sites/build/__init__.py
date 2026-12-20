@@ -31,7 +31,7 @@ from breakline.sites.build.events import build_event, collect_q_stage_pairs, res
 from breakline.sites.build.manifest import build_manifest, compute_boundaries, write_manifest
 from breakline.sites.build.outlines import build_outlines, validation_event_ids
 from breakline.sites.build.rating import fit_rating, rating_warnings
-from breakline.sites.build.scenery import OSM_ATTRIBUTION
+from breakline.sites.build.scenery import build_scenery
 from breakline.sites.build.web import write_web
 from breakline.sites.config_model import CONFIG_DIR, SiteConfig, load_config
 from breakline.sites.sources import RAW_ROOT, fetch_all
@@ -110,7 +110,11 @@ def site_boundaries(cfg: SiteConfig, channel: np.ndarray) -> list[EdgeBoundary]:
 
 
 def build(
-    site_id: str, *, out_dir: Path | None = None, refresh: bool = False
+    site_id: str,
+    *,
+    out_dir: Path | None = None,
+    refresh: bool = False,
+    scenery: bool = False,
 ) -> Path:
     """Fetch cached raw data and build ``sitepacks/<site_id>/`` (SITES §4)."""
     if site_id == "tiny":
@@ -297,11 +301,7 @@ def build(
         default_event=cfg.default_event,
         building_count=len(building_features),
         property_count=property_count,
-        attribution=[
-            EA_ATTRIBUTION,
-            OS_ATTRIBUTION,
-            *([OSM_ATTRIBUTION] if (out_dir / "web" / "scenery.json").exists() else []),
-        ],
+        attribution=[EA_ATTRIBUTION, OS_ATTRIBUTION],
         limitations=list(cfg.limitations),
     )
 
@@ -342,4 +342,6 @@ def build(
         defences_ea=defences_ea,
         outlines=web_outlines,
     )
+    if scenery:
+        build_scenery(site_id, out_dir=out_dir, refresh=refresh)
     return out_dir

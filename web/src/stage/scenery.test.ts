@@ -127,9 +127,10 @@ describe("buildScenery", () => {
     matrix.decompose(position, quaternion, scale);
     expect(position.x).toBe(10);
     expect(position.z).toBe(20);
-    // crown sits on the terrain (20.5) above the implied trunk
-    expect(position.y).toBeCloseTo(20.5 + 8 * 0.15, 4);
+    // broadleaf crown centre sits at 55% of the tree height above the terrain
+    expect(position.y).toBeCloseTo(20.5 + 8 * 0.55, 4);
     expect(scale.x).toBeCloseTo(2.4, 5);
+    expect(scale.y).toBeCloseTo(8 * 0.45, 5);
 
     const roads = group.getObjectByName("scenery:roads") as THREE.Mesh;
     expect(roads).toBeInstanceOf(THREE.Mesh);

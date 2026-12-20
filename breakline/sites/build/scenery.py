@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import math
-import xml.etree.ElementTree as ET
+import time
 from pathlib import Path
 from typing import Any
 
@@ -55,7 +55,17 @@ DTM_EXPORT_URL = (
     "f9c4694d7d5140638536c4afe4119e6d/rest/services/LIDAR/"
     "LIDAR_Composite_1m_DTM/ImageServer/exportImage"
 )
-OSM_MAP_URL = "https://api.openstreetmap.org/api/0.6/map"
+OVERPASS_URLS = (
+    "https://overpass-api.de/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+)
+OVERPASS_QUERY = (
+    "[out:json][timeout:60];("
+    'way["highway"]({s},{w},{n},{e});'
+    'way["railway"]({s},{w},{n},{e});'
+    'way["bridge"]({s},{w},{n},{e});'
+    ");out body;>;out skel qt;"
+)
 CONTEXT_MARGIN_M = 3000.0
 CONTEXT_DX_M = 25.0
 
@@ -64,8 +74,12 @@ HEIGHT_MIN_M = 2.5
 HEIGHT_MAX_M = 30.0
 HEIGHT_DEFAULT_M = 6.0
 TREE_MIN_M = 3.0
+TREE_GARDEN_MIN_M = 6.0
+TREE_GARDEN_DENSITY = 0.35
+TREE_DENSITY_WINDOW_M = 15
 TREE_MAX_COUNT = 2500
 TREE_MIN_CELL_M = 4
+TREE_GARDEN_CELL_M = 8
 
 ROAD_WIDTHS = {
     "motorway": 8.0,
@@ -167,20 +181,36 @@ def fetch_raster(
 def fetch_osm(
     bbox: tuple[float, float, float, float], dest: Path, *, refresh: bool = False
 ) -> Path:
-    """Fetch the OSM map data for an EPSG:27700 bbox, cached."""
+    """Fetch OSM ways in an EPSG:27700 bbox from the Overpass API, cached."""
     dest = Path(dest)
     if is_cached(dest, refresh=refresh):
         return dest
     lon0, lat0, lon1, lat1 = bbox_wgs84(bbox)
-    link = str(
-        httpx.URL(
-            OSM_MAP_URL,
-            params={"bbox": f"{lon0:.6f},{lat0:.6f},{lon1:.6f},{lat1:.6f}"},
-        )
+    query = OVERPASS_QUERY.format(
+        s=f"{lat0:.6f}", w=f"{lon0:.6f}", n=f"{lat1:.6f}", e=f"{lon1:.6f}"
     )
-    download(link, dest, timeout=180.0)
-    write_meta(dest, link)
-    return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    last_error: Exception | None = None
+    for url in OVERPASS_URLS:
+        for attempt in range(3):
+            try:
+                response = httpx.post(
+                    url,
+                    data={"data": query},
+                    headers={"User-Agent": "breakline-scenery/1.0"},
+                    timeout=180.0,
+                )
+                response.raise_for_status()
+                payload = response.json()
+                if "elements" not in payload:
+                    raise ValueError("unexpected Overpass response")
+                dest.write_bytes(response.content)
+                write_meta(dest, url)
+                return dest
+            except (httpx.HTTPError, ValueError) as exc:
+                last_error = exc
+                time.sleep(2.0 * (attempt + 1))
+    raise RuntimeError(f"Overpass fetch failed: {last_error}")
 
 
 # ---------------------------------------------------------------- extraction
@@ -239,38 +269,53 @@ def extract_trees(
     building_mask: np.ndarray,
     water_mask: np.ndarray | None = None,
     min_height_m: float = TREE_MIN_M,
+    garden_min_height_m: float = TREE_GARDEN_MIN_M,
+    garden_density: float = TREE_GARDEN_DENSITY,
+    density_window_m: int = TREE_DENSITY_WINDOW_M,
     max_trees: int = TREE_MAX_COUNT,
     min_cell_m: int = TREE_MIN_CELL_M,
+    garden_cell_m: int = TREE_GARDEN_CELL_M,
 ) -> list[tuple[float, float, float, float]]:
     """Tree points (x_crs, y_crs, height_m, radius_m) from FZ DSM - DTM >= min_height_m.
 
     Pixels inside (or within one pixel of) a building or on water are excluded.
-    Points are thinned to at most ``max_trees`` by keeping the tallest pixel per
-    square cell, widening the cell until the count fits.
+    Woodland (dense canopy cover) keeps all trees; isolated garden trees must be
+    at least ``garden_min_height_m`` tall and are thinned on a wider grid. Points
+    are thinned to at most ``max_trees`` by keeping the tallest pixel per square
+    cell, widening the cell until the count fits.
     """
     if dsm_fz.shape != dtm.shape:
         raise ValueError("DSM and DTM rasters must share a shape")
     diff = dsm_fz.astype(np.float64) - dtm.astype(np.float64)
-    mask = np.isfinite(diff) & (diff >= min_height_m)
-    mask &= ~ndimage.binary_dilation(building_mask, iterations=1)
+    canopy = np.isfinite(diff) & (diff >= min_height_m)
+    canopy &= ~ndimage.binary_dilation(building_mask, iterations=1)
     if water_mask is not None:
-        mask &= ~water_mask
+        canopy &= ~water_mask
+    if not canopy.any():
+        return []
+    density = ndimage.uniform_filter(
+        canopy.astype(np.float64), size=density_window_m, mode="constant"
+    )
+    mask = canopy & ((density >= garden_density) | (diff >= garden_min_height_m))
     if not mask.any():
         return []
     rows, cols = np.nonzero(mask)
     heights = diff[rows, cols]
-    cell = min_cell_m
+    woodland = density[rows, cols] >= garden_density
+    col_span = int(cols.max()) + 2
+    grow = 0
     while True:
-        keys = (rows // cell) * (int(cols.max()) // cell + 2) + (cols // cell)
+        cell = np.where(woodland, min_cell_m + grow, garden_cell_m + grow)
+        keys = (rows // cell) * (col_span // 2 + 1) + (cols // cell)
         order = np.lexsort((-heights, keys))
         sorted_keys = keys[order]
         first = np.empty(sorted_keys.size, dtype=bool)
         first[0] = True
         first[1:] = sorted_keys[1:] != sorted_keys[:-1]
         chosen = order[first]
-        if chosen.size <= max_trees or cell >= 64:
+        if chosen.size <= max_trees or min_cell_m + grow >= 64:
             break
-        cell += 1
+        grow += 1
     chosen_rows = rows[chosen]
     chosen_cols = cols[chosen]
     xs = transform.c + (chosen_cols + 0.5) * transform.a
@@ -278,7 +323,7 @@ def extract_trees(
     hs = diff[chosen_rows, chosen_cols]
     out: list[tuple[float, float, float, float]] = []
     for x, y, h in zip(xs.tolist(), ys.tolist(), hs.tolist()):
-        radius = min(4.5, max(1.0, 0.25 * h))
+        radius = min(5.0, max(1.5, 0.35 * h))
         out.append((float(x), float(y), round(h, 1), round(radius, 1)))
     out.sort(key=lambda t: (round(t[0], 2), round(t[1], 2)))
     return out
@@ -288,11 +333,11 @@ def extract_trees(
 
 
 def _way_local_coords(
-    way: ET.Element, nodes: dict[str, tuple[float, float]], to_crs: Transformer
+    way: dict[str, Any], nodes: dict[int, tuple[float, float]], to_crs: Transformer
 ) -> list[tuple[float, float]]:
     coords: list[tuple[float, float]] = []
-    for nd in way.findall("nd"):
-        lonlat = nodes.get(nd.get("ref", ""))
+    for ref in way.get("nodes", []):
+        lonlat = nodes.get(ref)
         if lonlat is None:
             continue
         coords.append(to_crs.transform(lonlat[0], lonlat[1]))
@@ -335,12 +380,15 @@ def parse_osm(
     dtm: np.ndarray,
     dsm_transform: Any,
 ) -> dict[str, Any]:
-    """Roads, railways and bridges from cached OSM XML (local metres)."""
-    root = ET.parse(osm_path).getroot()
+    """Roads, railways and bridges from cached Overpass JSON (local metres)."""
+    payload = json.loads(Path(osm_path).read_text(encoding="utf-8"))
+    elements = payload.get("elements", [])
     nodes = {
-        n.get("id", ""): (float(n.get("lon")), float(n.get("lat")))
-        for n in root.findall("node")
+        int(n["id"]): (float(n["lon"]), float(n["lat"]))
+        for n in elements
+        if n.get("type") == "node" and "lon" in n and "lat" in n
     }
+    ways = [el for el in elements if el.get("type") == "way"]
     to_crs = Transformer.from_crs(4326, 27700, always_xy=True)
     x0, y_top = grid_x0, grid_y_top
     # Extent in CRS: local [0, W] x [0, H] -> CRS [x0, x0+W] x [y_top-H, y_top]
@@ -351,8 +399,8 @@ def parse_osm(
     roads: list[dict[str, Any]] = []
     railways: list[dict[str, Any]] = []
     bridges: list[dict[str, Any]] = []
-    for way in root.findall("way"):
-        tags = {t.get("k", ""): t.get("v", "") for t in way.findall("tag")}
+    for way in ways:
+        tags = way.get("tags", {})
         if tags.get("area") == "yes":
             continue
         is_bridge = tags.get("bridge") not in (None, "", "no")
@@ -399,7 +447,7 @@ def parse_osm(
             deck = _deck_height(coords, dsm_lz, dtm, dsm_transform)
             bridges.append(
                 {
-                    "id": way.get("id", ""),
+                    "id": str(way.get("id", "")),
                     "name": tags.get("name", ""),
                     "kind": kind,
                     "width_m": BRIDGE_WIDTHS[kind],
@@ -481,12 +529,12 @@ def build_scenery(
     site_id: str,
     *,
     refresh: bool = False,
-    sitepacks_root: Path = SITEPACKS_ROOT,
+    out_dir: Path | None = None,
     cache_root: Path = CACHE_ROOT,
 ) -> Path:
     """Write sitepacks/<site_id>/web/scenery.json and scenery_context.bin."""
     cfg = load_config(site_id)
-    pack = Path(sitepacks_root) / site_id
+    pack = Path(out_dir) if out_dir is not None else SITEPACKS_ROOT / site_id
     manifest = json.loads((pack / "manifest.json").read_text(encoding="utf-8"))
     grid = manifest["grid"]
     x0, y_top = float(grid["x0"]), float(grid["y_top"])
@@ -543,7 +591,7 @@ def build_scenery(
 
     osm_path = fetch_osm(
         (bbox[0] - 150, bbox[1] - 150, bbox[2] + 150, bbox[3] + 150),
-        cache / "osm.xml",
+        cache / "osm.json",
         refresh=refresh,
     )
     osm = parse_osm(

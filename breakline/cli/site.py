@@ -26,7 +26,7 @@ def build(
     if not config_path(site_id).is_file():
         typer.echo(f"unknown site: {site_id}", err=True)
         raise typer.Exit(code=1)
-    out = build_site(site_id, refresh=refresh)
+    out = build_site(site_id, refresh=refresh, scenery=True)
     typer.echo(f"built {out}")
 
 

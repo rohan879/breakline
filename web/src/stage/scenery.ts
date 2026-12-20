@@ -69,7 +69,8 @@ export interface SceneryCtx {
   context?: ArrayBuffer | null;
 }
 
-export const SCENERY_TREE_COLOUR = "#4d5c46";
+export const SCENERY_TREE_COLOUR = "#4a5c3f";
+export const SCENERY_TREE_WARM = "#6d7a45";
 export const SCENERY_ROAD_COLOUR = "#3f484b";
 export const SCENERY_RAIL_COLOUR = "#4a4f52";
 export const SCENERY_BRIDGE_COLOUR = "#7d776c";
@@ -208,9 +209,9 @@ function mergeInto(
 
 function buildTrees(data: SceneryData, demAt: SceneryCtx["demAt"]): THREE.Object3D | null {
   if (!data.trees.length) return null;
-  // Low-poly crown: a 6-sided cone with unit radius and height, scaled per tree.
-  const crown = new THREE.ConeGeometry(1, 1, 6, 1, false);
-  crown.translate(0, 0.5, 0);
+  // Broadleaf crown: a rounded low-poly blob (icosahedron) with unit radius,
+  // scaled per tree and turned about its axis so neighbours don't match.
+  const crown = new THREE.IcosahedronGeometry(1, 1);
   const material = new THREE.MeshStandardMaterial({
     color: "#ffffff",
     roughness: 1,
@@ -221,20 +222,27 @@ function buildTrees(data: SceneryData, demAt: SceneryCtx["demAt"]): THREE.Object
   mesh.name = "scenery:trees";
   mesh.castShadow = true;
   const base = new THREE.Color(SCENERY_TREE_COLOUR);
+  const warm = new THREE.Color(SCENERY_TREE_WARM);
   const tint = new THREE.Color();
   const matrix = new THREE.Matrix4();
   const position = new THREE.Vector3();
   const scale = new THREE.Vector3();
   const quaternion = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
   data.trees.forEach(([x, z, height, radius], i) => {
     const ground = demAt(x, z);
-    // Crown occupies the upper 80% of the height; the trunk is implied.
-    const crownHeight = height * 0.85;
-    position.set(x, ground + height * 0.15, z);
-    scale.set(radius, crownHeight, radius);
+    // The crown is an ellipsoid from ~10% to 100% of the tree height; the
+    // trunk below it is implied.
+    const semiHeight = height * 0.45;
+    position.set(x, ground + height * 0.55, z);
+    scale.set(radius, semiHeight, radius);
+    quaternion.setFromAxisAngle(up, hash01(i + 17) * Math.PI * 2);
     matrix.compose(position, quaternion, scale);
     mesh.setMatrixAt(i, matrix);
-    tint.copy(base).multiplyScalar(0.85 + hash01(i) * 0.3);
+    tint
+      .copy(base)
+      .lerp(warm, hash01(i + 5) * 0.6)
+      .multiplyScalar(0.8 + hash01(i) * 0.4);
     mesh.setColorAt(i, tint);
   });
   mesh.instanceMatrix.needsUpdate = true;
