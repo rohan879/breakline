@@ -1,0 +1,9 @@
+/* Motion table "Sweep": simulation in progress along your line (static bar under reduced motion). */
+@keyframes sweep {
+  from {
+    left: -33%;
+  }
+  to {
+    left: 100%;
+  }
+}
