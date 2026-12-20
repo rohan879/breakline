@@ -43,5 +43,40 @@ def test_core_contract_models_exist() -> None:
         "SessionInfo",
         "SessionEvent",
         "ProposerOutput",
+        "EvidenceSummary",
     ):
         assert hasattr(contracts, name)
+
+
+def test_evidence_summary_contract_fields() -> None:
+    summary = contracts.EvidenceSummary(
+        generated_utc="2026-12-20T00:00:00Z",
+        git_sha="abc",
+        validation=[],
+        engine=[],
+        ai_contribution=[],
+        speed=[],
+        llm_micro=[],
+        robustness=[],
+        verification=[],
+        cost_calibration=None,
+        hydraulic_checks=[],
+        user_value=[],
+        claims=[],
+    )
+    assert summary.cost_calibration is None
+    with pytest.raises(ValidationError):
+        contracts.EvidenceSummary(
+            generated_utc="x",
+            git_sha="y",
+            validation=[],
+            engine=[],
+            ai_contribution=[],
+            speed=[],
+            llm_micro=[],
+            robustness=[],
+            verification=[],
+            cost_calibration=None,
+            hydraulic_checks=[],
+            user_value=[],
+        )

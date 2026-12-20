@@ -1,0 +1,19 @@
+name: ai_contribution
+site: bewdley
+rounds: 8                 # 8 x 16 = 128 simulations per session
+escalation: false         # all benchmark arms: isolates the proposer model (showcase sessions keep it on)
+seeds: [0, 1, 2]
+briefs:
+  B1: {event_id: nov2000, climate_uplift_pct: 0,  budget_gbp: 15000000,
+       priority_areas: [beales_corner, severnside_north, severnside_south],
+       max_new_flooded_properties: 0, max_downstream_rise_m: 0.05}
+  B2: {event_id: nov2000, climate_uplift_pct: 30, budget_gbp: 20000000,
+       priority_areas: [beales_corner, severnside_north, severnside_south, load_street],
+       max_new_flooded_properties: 0, max_downstream_rise_m: 0.05}
+  B3: {event_id: feb2020, climate_uplift_pct: 0,  budget_gbp: 8000000,
+       priority_areas: [beales_corner, load_street],
+       max_new_flooded_properties: 2, max_downstream_rise_m: 0.05}
+arms: [ultrafast, oneshot, random, nsga]      # 4 arms x 3 briefs x 3 seeds = 36 sessions
+# Optional R-03 arm: add `hybrid` to arms or extra; it seeds from the same brief/seed's ultrafast session.
+extra:                                          # speed arms, brief B1 only (also used in section 5)
+  B1: [standard, frontier]                      # + 6 sessions

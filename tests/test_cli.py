@@ -43,8 +43,6 @@ def test_help_lists_all_commands() -> None:
     "args",
     [
         ["export", "session-1"],
-        ["bench", "run", "config.yaml"],
-        ["bench", "report"],
     ],
 )
 def test_every_command_is_a_stub(args: list[str]) -> None:

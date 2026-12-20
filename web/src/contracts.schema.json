@@ -1,6 +1,89 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "AiContributionRow": {
+      "additionalProperties": false,
+      "properties": {
+        "brief_id": {
+          "title": "Brief Id",
+          "type": "string"
+        },
+        "arm": {
+          "title": "Arm",
+          "type": "string"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "integer"
+        },
+        "simulations": {
+          "title": "Simulations",
+          "type": "integer"
+        },
+        "best_at": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Best At",
+          "type": "object"
+        },
+        "verified_best": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Verified Best"
+        },
+        "valid_rate": {
+          "title": "Valid Rate",
+          "type": "number"
+        },
+        "repair_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Repair Rate"
+        },
+        "usd": {
+          "title": "Usd",
+          "type": "number"
+        },
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "brief_id",
+        "arm",
+        "seed",
+        "simulations",
+        "best_at",
+        "verified_best",
+        "valid_rate",
+        "repair_rate",
+        "usd",
+        "session_id"
+      ],
+      "title": "AiContributionRow",
+      "type": "object"
+    },
     "AreaInfo": {
       "additionalProperties": false,
       "properties": {
@@ -281,6 +364,44 @@
         "profiles"
       ],
       "title": "BankProfiles",
+      "type": "object"
+    },
+    "BenchmarkHardware": {
+      "additionalProperties": false,
+      "properties": {
+        "cpu": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cpu"
+        },
+        "cores": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cores"
+        },
+        "os": {
+          "title": "Os",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cpu",
+        "cores",
+        "os"
+      ],
+      "title": "BenchmarkHardware",
       "type": "object"
     },
     "Brief": {
@@ -798,6 +919,126 @@
         "stage_ref_m"
       ],
       "title": "EventSeries",
+      "type": "object"
+    },
+    "EvidenceSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "generated_utc": {
+          "title": "Generated Utc",
+          "type": "string"
+        },
+        "git_sha": {
+          "title": "Git Sha",
+          "type": "string"
+        },
+        "validation": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Validation",
+          "type": "array"
+        },
+        "engine": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Engine",
+          "type": "array"
+        },
+        "ai_contribution": {
+          "items": {
+            "$ref": "#/$defs/AiContributionRow"
+          },
+          "title": "Ai Contribution",
+          "type": "array"
+        },
+        "speed": {
+          "items": {
+            "$ref": "#/$defs/SpeedEvidenceRow"
+          },
+          "title": "Speed",
+          "type": "array"
+        },
+        "llm_micro": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Llm Micro",
+          "type": "array"
+        },
+        "robustness": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Robustness",
+          "type": "array"
+        },
+        "verification": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Verification",
+          "type": "array"
+        },
+        "cost_calibration": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cost Calibration"
+        },
+        "hydraulic_checks": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Hydraulic Checks",
+          "type": "array"
+        },
+        "user_value": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "User Value",
+          "type": "array"
+        },
+        "claims": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Claims",
+          "type": "array"
+        }
+      },
+      "required": [
+        "generated_utc",
+        "git_sha",
+        "validation",
+        "engine",
+        "ai_contribution",
+        "speed",
+        "llm_micro",
+        "robustness",
+        "verification",
+        "cost_calibration",
+        "hydraulic_checks",
+        "user_value",
+        "claims"
+      ],
+      "title": "EvidenceSummary",
       "type": "object"
     },
     "FrameHeader": {
@@ -1946,6 +2187,17 @@
           "default": "",
           "title": "Title",
           "type": "string"
+        },
+        "hardware": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BenchmarkHardware"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -2276,6 +2528,106 @@
         "csi"
       ],
       "title": "SiteSummary",
+      "type": "object"
+    },
+    "SpeedEvidenceRow": {
+      "additionalProperties": false,
+      "properties": {
+        "brief_id": {
+          "title": "Brief Id",
+          "type": "string"
+        },
+        "arm": {
+          "title": "Arm",
+          "type": "string"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "integer"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "hardware": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BenchmarkHardware"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "time_to_target_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Time To Target S"
+        },
+        "target_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Score"
+        },
+        "llm_s_per_round": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Llm S Per Round"
+        },
+        "tok_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tok S"
+        },
+        "ttft_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ttft S"
+        }
+      },
+      "required": [
+        "brief_id",
+        "arm",
+        "seed",
+        "model",
+        "hardware",
+        "time_to_target_s",
+        "target_score",
+        "llm_s_per_round",
+        "tok_s",
+        "ttft_s"
+      ],
+      "title": "SpeedEvidenceRow",
       "type": "object"
     },
     "TemplateElement": {

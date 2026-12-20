@@ -5,6 +5,15 @@
  * and run json-schema-to-typescript to regenerate this file.
  */
 
+export type BriefId = string;
+export type Arm = string;
+export type Seed = number;
+export type Simulations = number;
+export type VerifiedBest = number | null;
+export type ValidRate = number;
+export type RepairRate = number | null;
+export type Usd = number;
+export type SessionId = string;
 export type Id = string;
 export type Name = string;
 export type BuildingCount = number;
@@ -36,7 +45,7 @@ export type Rounds = number;
 export type Strategists = number;
 export type SchemesPerCall = number;
 export type VerifyTop = number;
-export type Seed = number;
+export type Seed1 = number;
 export type Kind = "wall" | "embankment" | "demountable";
 export type Bank1 = "left" | "right";
 export type SetbackM = number;
@@ -46,6 +55,9 @@ export type CrestMAod = number;
 export type Bank2 = "left" | "right";
 export type LengthM = number;
 export type StepM = number;
+export type Cpu = string | null;
+export type Cores = number | null;
+export type Os = string;
 export type SiteId = string;
 export type EventId = string;
 export type ClimateUpliftPct = number;
@@ -65,7 +77,7 @@ export type River = string;
 export type Validated = boolean;
 export type Csi = number | null;
 export type Sites = SiteSummary[];
-export type SessionId = string;
+export type SessionId1 = string;
 export type CreatedUtc = string;
 export type SiteId3 = string;
 export type Status = "running" | "completed" | "failed" | "cancelled";
@@ -131,6 +143,46 @@ export type StartS = number;
 export type EndS = number;
 export type HasOutline = boolean;
 export type Source1 = string;
+export type GeneratedUtc = string;
+export type GitSha = string;
+export type Validation = {
+  [k: string]: unknown;
+}[];
+export type Engine = {
+  [k: string]: unknown;
+}[];
+export type AiContribution = AiContributionRow[];
+export type BriefId1 = string;
+export type Arm1 = string;
+export type Seed2 = number;
+export type Model1 = string;
+export type TimeToTargetS = number | null;
+export type TargetScore = number | null;
+export type LlmSPerRound = number | null;
+export type TokS = number | null;
+export type TtftS = number | null;
+export type Speed = SpeedEvidenceRow[];
+export type LlmMicro = {
+  [k: string]: unknown;
+}[];
+export type Robustness = {
+  [k: string]: unknown;
+}[];
+export type Verification = {
+  [k: string]: unknown;
+}[];
+export type CostCalibration = {
+  [k: string]: unknown;
+} | null;
+export type HydraulicChecks = {
+  [k: string]: unknown;
+}[];
+export type UserValue = {
+  [k: string]: unknown;
+}[];
+export type Claims = {
+  [k: string]: unknown;
+}[];
 export type Rows = number;
 export type Cols = number;
 export type Dx = number;
@@ -154,7 +206,7 @@ export type X01 = number;
 export type YTop1 = number;
 export type Crs = "EPSG:27700";
 export type Ok = boolean;
-export type Engine = boolean;
+export type Engine1 = boolean;
 export type ProposerModel1 = string;
 export type Fireworks = boolean;
 export type Anthropic = boolean;
@@ -163,7 +215,7 @@ export type Provider1 = "fireworks" | "anthropic" | "nexus";
 export type ModelRequested = string;
 export type ModelServed = string;
 export type LatencyS = number;
-export type TtftS = number | null;
+export type TtftS1 = number | null;
 export type TokensIn = number;
 export type TokensCached = number;
 export type TokensOut = number;
@@ -203,7 +255,7 @@ export type CrestRaiseM = number;
 export type Rationale = string;
 export type Kind4 = "ai" | "random" | "nsga" | "reference" | "user" | "baseline";
 export type Strategist2 = string | null;
-export type Model1 = string | null;
+export type Model2 = string | null;
 export type Round2 = number | null;
 export type ParentIds = string[];
 export type Schemes = Scheme[];
@@ -378,6 +430,25 @@ export interface ContractsSchema {
 }
 /**
  * This interface was referenced by `ContractsSchema`'s JSON-Schema
+ * via the `definition` "AiContributionRow".
+ */
+export interface AiContributionRow {
+  brief_id: BriefId;
+  arm: Arm;
+  seed: Seed;
+  simulations: Simulations;
+  best_at: BestAt;
+  verified_best: VerifiedBest;
+  valid_rate: ValidRate;
+  repair_rate: RepairRate;
+  usd: Usd;
+  session_id: SessionId;
+}
+export interface BestAt {
+  [k: string]: number | null;
+}
+/**
+ * This interface was referenced by `ContractsSchema`'s JSON-Schema
  * via the `definition` "AreaInfo".
  */
 export interface AreaInfo {
@@ -403,7 +474,7 @@ export interface ArmConfig {
   strategists?: Strategists;
   schemes_per_call?: SchemesPerCall;
   verify_top?: VerifyTop;
-  seed?: Seed;
+  seed?: Seed1;
 }
 /**
  * This interface was referenced by `ContractsSchema`'s JSON-Schema
@@ -437,6 +508,15 @@ export interface Profiles {
   [k: string]: {
     [k: string]: (number | null)[];
   };
+}
+/**
+ * This interface was referenced by `ContractsSchema`'s JSON-Schema
+ * via the `definition` "BenchmarkHardware".
+ */
+export interface BenchmarkHardware {
+  cpu: Cpu;
+  cores: Cores;
+  os: Os;
 }
 /**
  * This interface was referenced by `ContractsSchema`'s JSON-Schema
@@ -500,13 +580,14 @@ export interface SiteSummary {
  * via the `definition` "SessionInfo".
  */
 export interface SessionInfo {
-  session_id: SessionId;
+  session_id: SessionId1;
   created_utc: CreatedUtc;
   site_id: SiteId3;
   brief: Brief;
   arm: ArmConfig;
   status: Status;
   title?: Title;
+  hardware?: BenchmarkHardware | null;
 }
 /**
  * This interface was referenced by `ContractsSchema`'s JSON-Schema
@@ -595,6 +676,41 @@ export interface Window {
 }
 /**
  * This interface was referenced by `ContractsSchema`'s JSON-Schema
+ * via the `definition` "EvidenceSummary".
+ */
+export interface EvidenceSummary {
+  generated_utc: GeneratedUtc;
+  git_sha: GitSha;
+  validation: Validation;
+  engine: Engine;
+  ai_contribution: AiContribution;
+  speed: Speed;
+  llm_micro: LlmMicro;
+  robustness: Robustness;
+  verification: Verification;
+  cost_calibration: CostCalibration;
+  hydraulic_checks: HydraulicChecks;
+  user_value: UserValue;
+  claims: Claims;
+}
+/**
+ * This interface was referenced by `ContractsSchema`'s JSON-Schema
+ * via the `definition` "SpeedEvidenceRow".
+ */
+export interface SpeedEvidenceRow {
+  brief_id: BriefId1;
+  arm: Arm1;
+  seed: Seed2;
+  model: Model1;
+  hardware: BenchmarkHardware | null;
+  time_to_target_s: TimeToTargetS;
+  target_score: TargetScore;
+  llm_s_per_round: LlmSPerRound;
+  tok_s: TokS;
+  ttft_s: TtftS;
+}
+/**
+ * This interface was referenced by `ContractsSchema`'s JSON-Schema
  * via the `definition` "FrameHeader".
  */
 export interface FrameHeader {
@@ -635,7 +751,7 @@ export interface GridSpec {
  */
 export interface Health {
   ok: Ok;
-  engine: Engine;
+  engine: Engine1;
   proposer_model: ProposerModel1;
   fireworks: Fireworks;
   anthropic: Anthropic;
@@ -650,7 +766,7 @@ export interface LlmCall {
   model_requested: ModelRequested;
   model_served: ModelServed;
   latency_s: LatencyS;
-  ttft_s?: TtftS;
+  ttft_s?: TtftS1;
   tokens_in: TokensIn;
   tokens_cached?: TokensCached;
   tokens_out: TokensOut;
@@ -711,7 +827,7 @@ export interface TemplateElement {
 export interface SchemeOrigin {
   kind: Kind4;
   strategist?: Strategist2;
-  model?: Model1;
+  model?: Model2;
   round?: Round2;
   parent_ids?: ParentIds;
 }

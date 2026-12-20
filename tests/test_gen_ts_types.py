@@ -32,6 +32,7 @@ def test_schema_contains_models_and_session_event_union() -> None:
         "ProposedScheme",
         "TemplateElement",
         "SessionEvent",
+        "EvidenceSummary",
     ):
         assert name in defs
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Annotated, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from typing_extensions import TypedDict
 
 Coord = tuple[float, float]
 Bank = Literal["left", "right"]
@@ -310,6 +311,12 @@ class BriefParseRequest(Model):
     text: str
 
 
+class BenchmarkHardware(TypedDict):
+    cpu: str | None
+    cores: int | None  # logical CPUs visible to the benchmark process
+    os: str
+
+
 class BriefParseResult(Model):
     brief: Brief
     served_model: str
@@ -323,6 +330,7 @@ class SessionInfo(Model):
     arm: ArmConfig
     status: Literal["running", "completed", "failed", "cancelled"]
     title: str = ""
+    hardware: BenchmarkHardware | None = None  # captured when a benchmark runs
 
 
 class SiteSummary(Model):
@@ -336,6 +344,48 @@ class SiteSummary(Model):
 class DataIndex(Model):
     sites: list[SiteSummary]
     sessions: list[SessionInfo]
+
+
+class AiContributionRow(TypedDict):
+    brief_id: str
+    arm: str
+    seed: int
+    simulations: int
+    best_at: dict[str, float | None]
+    verified_best: float | None
+    valid_rate: float
+    repair_rate: float | None
+    usd: float
+    session_id: str
+
+
+class SpeedEvidenceRow(TypedDict):
+    brief_id: str
+    arm: str
+    seed: int
+    model: str
+    hardware: BenchmarkHardware | None
+    time_to_target_s: float | None
+    target_score: float | None
+    llm_s_per_round: float | None
+    tok_s: float | None
+    ttft_s: float | None
+
+
+class EvidenceSummary(Model):
+    generated_utc: str
+    git_sha: str
+    validation: list[dict]
+    engine: list[dict]
+    ai_contribution: list[AiContributionRow]
+    speed: list[SpeedEvidenceRow]
+    llm_micro: list[dict]
+    robustness: list[dict]
+    verification: list[dict]
+    cost_calibration: dict | None
+    hydraulic_checks: list[dict]
+    user_value: list[dict]
+    claims: list[dict]
 
 
 class LlmCall(Model):
