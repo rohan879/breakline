@@ -56,7 +56,7 @@
   --text-ui--line-height: 1.33;
   --text-label: 0.8125rem;
   --text-label--line-height: 1.23;
-  --text-label--letter-spacing: 0.08em;
+  --tracking-label: 0.08em;
   /* Pre-Tideglass sizes still used by existing views. */
   --text-display: 3rem;
   --text-display--line-height: 3.25rem;
@@ -131,7 +131,7 @@
 @utility label {
   font-size: var(--text-label);
   line-height: var(--text-label--line-height);
-  letter-spacing: var(--text-label--letter-spacing);
+  letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   font-weight: 500;
 }

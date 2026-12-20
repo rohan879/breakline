@@ -7,6 +7,7 @@ export interface StageLine {
   coords: XY[];
   style: LineStyle;
   crestAboveGroundM?: number;
+  fade?: number; // 0 = full, 1 = gone (older search rounds recede)
 }
 export interface StageLayer {
   depth: Float32Array | null; // metres on the site's sim grid, row-major; null = river in channel
@@ -15,6 +16,7 @@ export interface StageLayer {
   lines: readonly StageLine[];
 }
 export type ShotName = "arrival" | "flood" | "sandbox" | "search" | "race" | "plan";
+// setCompare swipe `splitX`: a fraction of the stage width when ≤ 1, else CSS pixels from its left edge.
 export interface Stage {
   setLayer(layer: StageLayer): void;
   setCompare(

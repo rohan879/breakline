@@ -40,17 +40,13 @@ test("replay site plays the first showcase session with no backend", async ({
     }
   });
 
+  // Headless Chrome builds the stage on a software GPU: allow it time.
+  test.setTimeout(300_000);
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Breakline" }),
-  ).toBeVisible();
-
-  const story = page.getByTestId("story-step");
-  await expect(story).toHaveCount(4);
-  await expect(story.nth(0)).toContainText("Flood replay");
-  await expect(story.nth(1)).toContainText("Search");
-  await expect(story.nth(2)).toContainText("Race");
-  await expect(story.nth(3)).toContainText("Evidence");
+    page.getByRole("heading", { name: /which homes stay dry\?/ }),
+  ).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("stage").locator("canvas")).toHaveCount(1);
 
   const footer = page.getByRole("contentinfo");
   await expect(footer).toContainText(
@@ -61,24 +57,26 @@ test("replay site plays the first showcase session with no backend", async ({
   );
   await expect(footer).toContainText("Not for design or certification");
 
-  const firstSession = page.getByTestId("showcase-session").first();
-  await expect(firstSession).toBeVisible();
-  await firstSession.getByRole("link").first().click();
+  // Chapter 1: the do-nothing flood plays on the stage; End jumps to the climax.
+  await page.getByRole("link", { name: /^Enter / }).click();
+  await expect(page).toHaveURL(/#\/flood$/);
+  const time = page.getByRole("slider", { name: "Flood time" });
+  await expect(page.getByRole("button", { name: /Play|Pause/ })).toBeEnabled({ timeout: 60_000 });
+  await time.focus();
+  await time.press("End");
+  await expect(page.getByRole("heading", { name: /properties flood\.$/ })).toBeVisible({ timeout: 30_000 });
 
+  // The stage persists across chapters: still one canvas after the move.
+  await page.getByRole("navigation", { name: "Chapters" }).getByRole("link", { name: /AI search/ }).click();
   await expect(page).toHaveURL(/#\/s\//);
-  await page.getByRole("button", { name: "∞" }).click();
-
-  await expect(page.locator(".recharts-line-dots circle").first()).toBeVisible();
-  await expect(page.getByText("No feasible scheme yet")).toHaveCount(0);
-
-  const previousRound = page.getByRole("button", { name: "Previous round" });
-  while (await previousRound.isEnabled()) {
-    await previousRound.click();
-  }
-  await expect(page.getByText("Round 1 of 8").first()).toBeVisible();
-  await expect(
-    page.getByTestId("wall-grid").getByTestId("wall-tile"),
-  ).toHaveCount(16);
+  await expect(page.getByTestId("stage").locator("canvas")).toHaveCount(1);
+  // Chapter 3: the recorded search, skipped to its end, then its grid of proposals.
+  const skip = page.getByRole("button", { name: "Skip to end" });
+  if (await skip.isVisible({ timeout: 30_000 }).catch(() => false)) await skip.click();
+  await expect(page.getByTestId("search-headline")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("round-strip")).toBeVisible();
+  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Grid" }).click();
+  await expect(page.getByTestId("search-grid").getByTestId("grid-tile").first()).toBeVisible();
 
   expect(apiRequests).toEqual([]);
   expect(consoleErrors).toEqual([]);
@@ -99,7 +97,7 @@ test("race view replays the recorded pair from the landing link", async ({
   });
 
   await page.goto("/");
-  await page.getByTestId("story-step").nth(2).getByRole("link").click();
+  await page.getByRole("navigation", { name: "Chapters" }).getByRole("link", { name: /Race/ }).click();
   await expect(page).toHaveURL(/#\/race\?a=.+&b=.+/);
   await page.getByRole("button", { name: "∞" }).click();
 
