@@ -286,12 +286,16 @@ export type ClaimStatus =
   | "holds"
   | "does not hold"
   | "pending"
+  | "not measured"
   | "n/a (no threshold)";
 
 export function claimStatus(
-  claim: Pick<ClaimRow, "holds"> & { id?: string },
+  claim: Pick<ClaimRow, "holds"> & { id?: string; numbers?: string },
   robustnessPresent: boolean,
 ): ClaimStatus {
+  if (claim.id === "C7" && claim.holds === null && claim.numbers === "not measured") {
+    return "not measured";
+  }
   if (claim.id === "C6" && claim.holds === null) {
     return robustnessPresent ? "n/a (no threshold)" : "pending";
   }

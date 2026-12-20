@@ -276,7 +276,7 @@ def test_verification_shortlist_keeps_distinct_template_schemes(
 ) -> None:
     site = load("bewdley")
     brief = Brief.model_validate_json(
-        (ROOT / "bench" / "briefs" / "B2.json").read_bytes()
+        (ROOT / "bench" / "briefs" / "B2_original.json").read_bytes()
     )
     first = _scheme_file(
         tmp_path / "south.json",

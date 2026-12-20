@@ -104,7 +104,7 @@ def test_ai_contribution_config_matches_spec() -> None:
     )
     assert config.briefs["B2"] == Brief(
         site_id="bewdley",
-        event_id="nov2000",
+        event_id="oct1998",
         climate_uplift_pct=30,
         budget_gbp=20_000_000,
         priority_areas=[
@@ -420,3 +420,20 @@ def test_bench_cli_run_and_report(
     assert summary.ai_contribution[0]["arm"] == "random"
     assert "pending" in report_path.read_text(encoding="utf-8")
     assert (evidence / "summary.json").read_bytes() == summary_path.read_bytes()
+
+
+def test_b2_retains_original_constraints_and_staging():
+    config = load_config(CONFIG)
+    orig = Brief.model_validate_json(
+        (ROOT / "bench/briefs/B2_original.json").read_bytes()
+    )
+    current = Brief.model_validate_json((ROOT / "bench/briefs/B2.json").read_bytes())
+    assert orig.event_id == "nov2000"
+    assert (
+        current
+        == orig.model_copy(update={"event_id": "oct1998"})
+        == config.briefs["B2"]
+    )
+    staged = load_config(CONFIG.with_name("ai_contribution_staged.yaml"))
+    assert len(staged.cells) == 30 and len(config.cells) == 42
+    assert all(config.briefs[k] == v for k, v in staged.briefs.items())

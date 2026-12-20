@@ -1177,9 +1177,17 @@ function UserValueTable({
 
 export function UserValueSection({ summary }: SectionProps) {
   if (summary.user_value.length === 0) {
+    const c7 = summary.claims.find((claim) => claim.id === "C7");
     return (
       <Panel label="User value (C7)">
-        <Pending />
+        {c7 && claimStatus(c7, false) === "not measured" ? (
+          <p className="text-muted">
+            Not measured. The team cancelled the trial with 0 participants.
+            No time or quality comparison was made.
+          </p>
+        ) : (
+          <Pending />
+        )}
       </Panel>
     );
   }

@@ -211,6 +211,10 @@ describe("source links", () => {
 });
 
 describe("claimStatus", () => {
+  it("distinguishes the cancelled trial from missing data", () => {
+    expect(claimStatus({ id: "C7", holds: null, numbers: "not measured" }, false)).toBe("not measured");
+    expect(claimStatus({ id: "C7", holds: null, numbers: "pending" }, false)).toBe("pending");
+  });
   it("maps holds to text and pending for null", () => {
     expect(claimStatus({ holds: true }, false)).toBe("holds");
     expect(claimStatus({ holds: false }, false)).toBe("does not hold");

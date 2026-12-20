@@ -542,7 +542,7 @@ async def test_cancel_after_successful_round_keeps_screen_shortlist(
         ),
         (
             "B2",
-            "nov2000",
+            "oct1998",
             20e6,
             30,
             ["beales_corner", "severnside_north", "severnside_south", "load_street"],

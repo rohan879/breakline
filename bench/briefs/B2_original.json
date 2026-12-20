@@ -1,0 +1,14 @@
+{
+  "site_id": "bewdley",
+  "event_id": "nov2000",
+  "climate_uplift_pct": 30,
+  "budget_gbp": 20000000,
+  "priority_areas": [
+    "beales_corner",
+    "severnside_north",
+    "severnside_south",
+    "load_street"
+  ],
+  "max_new_flooded_properties": 0,
+  "max_downstream_rise_m": 0.05
+}

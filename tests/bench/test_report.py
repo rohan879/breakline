@@ -1352,3 +1352,26 @@ def test_staged_config_resumes_matching_cells_and_reports_recorded_hardware(
         and "Benchmark OS" in markdown
         and "Other CPU" not in markdown
     )
+
+
+def test_cancelled_trial_is_unmeasured_and_history_is_separate(tmp_path):
+    report = build_report(
+        ROOT / "bench/results", ROOT / "bench/user_value", git_sha="test"
+    )
+    c7 = next(x for x in report.summary.claims if x["id"] == "C7")
+    assert c7["holds"] is None and c7["numbers"] == "not measured"
+    assert report.summary.user_value == []
+    md = render_report(report)
+    assert "C7: **not measured**" in md and "0 participants" in md
+    assert (
+        "Original B2" in md and "-0.0754" in md and "-0.0613" in md and "-0.0637" in md
+    )
+    assert all(r["brief_id"] != "B2_original" for r in report.summary.ai_contribution)
+
+
+def test_cancelled_trial_never_hides_participant_records(tmp_path):
+    u = tmp_path / "user_value"
+    _write_user_value_record(u, "P1", manual_id="m", breakline_id="b")
+    (u / "status.json").write_text('{"status":"not measured","participants":0}')
+    with pytest.raises(ValueError, match="participant"):
+        build_report(tmp_path / "results", u, git_sha="test")

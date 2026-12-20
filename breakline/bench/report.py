@@ -112,6 +112,7 @@ class ReportData:
     c7: dict[str, Any]
     user_value_rows: list[dict]
     speed_analyses: dict[tuple[str, int], SessionAnalysis] = field(default_factory=dict)
+    original_b2: str = ""
 
 
 def _read_json(path: Path) -> Any:
@@ -1174,6 +1175,12 @@ def build_report(
     user_value_dir = Path(user_value_dir)
     config = _load_config_for_report(results_dir, config_path)
     records = _load_user_value_records(user_value_dir)
+    status_file = user_value_dir / "status.json"
+    status = _read_json(status_file) if status_file.is_file() else {}
+    cancelled = status.get("status") == "not measured"
+    if cancelled and (records or status.get("participants") != 0):
+        raise ValueError("Cancelled trial cannot have participant records")
+    history = results_dir / "b2_original.md"
     trial_briefs = {
         str(record[arm].get("session_id", "")): str(record.get("brief_id", ""))
         for _, record in records
@@ -1189,6 +1196,8 @@ def build_report(
         elif (cell := benchmark_cell(info, events, config)) is not None:
             benchmark.append(_analyse_session(info, events, cell.brief_id))
     user_value_rows, c7 = _build_user_value_rows(records, analyses_by_id)
+    if cancelled:
+        c7.update(numbers="not measured", reason=status["reason"])
 
     deduped: dict[tuple[str, str, int], SessionAnalysis] = {}
     for analysis in benchmark:
@@ -1335,6 +1344,9 @@ def build_report(
         c7=c7,
         user_value_rows=user_value_rows,
         speed_analyses=speed_analyses,
+        original_b2=history.read_text(encoding="utf-8").strip()
+        if history.is_file()
+        else "",
     )
 
 
@@ -1364,6 +1376,8 @@ def _md_table(headers: Sequence[str], rows: Sequence[Sequence[object]]) -> str:
 
 
 def _claim_display(claim: Mapping[str, Any], robustness_present: bool) -> str:
+    if claim["id"] == "C7" and claim["numbers"] == "not measured":
+        return "not measured"
     if claim["id"] == "C6" and claim["holds"] is None:
         return "n/a (no threshold)" if robustness_present else "pending"
     return _fmt_bool(claim["holds"])
@@ -1748,6 +1762,8 @@ def render_report(report: ReportData) -> str:
         lines.append("pending")
     lines.append("")
     lines += _render_c3(report)
+    if report.original_b2:
+        lines += ["", report.original_b2, ""]
     lines += _render_speed(report)
 
     lines += ["## Robustness", ""]
@@ -1848,7 +1864,11 @@ def render_report(report: ReportData) -> str:
     else:
         lines.append("pending")
     lines += ["", "## User value (C7)", ""]
-    if not summary.user_value:
+    if report.c7["numbers"] == "not measured":
+        lines.append(
+            f"{report.c7['reason']} The trial had 0 participants. No time or quality comparison was made."
+        )
+    elif not summary.user_value:
         lines.append("pending")
     else:
         lines.append(
@@ -1904,7 +1924,8 @@ def render_report(report: ReportData) -> str:
                 line += " (manual arm wins on quality)"
             lines.append(line)
     lines.append("")
-    lines.append(f"C7: **{_fmt_bool(report.c7['holds'])}**")
+    c7_claim = next(claim for claim in summary.claims if claim["id"] == "C7")
+    lines.append(f"C7: **{_claim_display(c7_claim, bool(summary.robustness))}**")
     lines += [
         "",
         "## Reproducibility",
