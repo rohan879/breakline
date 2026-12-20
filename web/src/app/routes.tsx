@@ -1,5 +1,6 @@
 import { Navigate, createHashRouter } from "react-router-dom";
 
+import { YourTurnChapter } from "../draw/YourTurnChapter";
 import { EvidenceChapterRoute } from "../evidence/EvidenceChapter";
 import { RaceChapterRoute } from "../race/RaceChapter";
 import { SearchChapterRoute } from "../session/SearchChapter";
@@ -31,6 +32,12 @@ function SearchChapter() {
   return <Navigate replace to={`/s/${encodeURIComponent(search.session_id)}`} />;
 }
 
+/** Chapter 2: the sandbox for the site on stage. */
+function TurnChapter() {
+  const siteId = useSiteStore((s) => s.siteId);
+  return <YourTurnChapter siteId={siteId} />;
+}
+
 export const router = createHashRouter([
   {
     element: <Shell />,
@@ -38,14 +45,7 @@ export const router = createHashRouter([
       { path: "/", element: <LandingPage /> },
       { path: "/sites", element: <SitesPage /> },
       { path: "/flood", element: <FloodPage /> },
-      {
-        path: "/turn",
-        element: (
-          <EmptyState title="Your turn opens in the next build" actions={[{ to: "/flood", label: "Back to the flood" }]}>
-            Drawing your own defence and simulating it is being rebuilt for this stage.
-          </EmptyState>
-        ),
-      },
+      { path: "/turn", element: <TurnChapter /> },
       { path: "/search", element: <SearchChapter /> },
       { path: "/s/:sessionId", element: <SearchChapterRoute /> },
       { path: "/new/:siteId", element: <Sheet><NewSessionPage /></Sheet> },
