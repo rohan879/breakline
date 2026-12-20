@@ -19,6 +19,10 @@ export const WATER_HIGH_RGB: readonly [number, number, number] = [
 export const DEFENCE_RGB: readonly [number, number, number] = [
   0xf0, 0x88, 0x3e,
 ];
+/** Difference map (WEB §4.2): drier cells in protected green, wetter in flooded red. */
+export const DIFFERENCE_RANGE_M = 1.0;
+export const DRY_RGB: readonly [number, number, number] = [0x3f, 0xb9, 0x50];
+export const WET_RGB: readonly [number, number, number] = [0xf8, 0x51, 0x49];
 
 function clamp(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, value));
@@ -65,6 +69,35 @@ export function applyColormap(
     out[dest + 1] = COLORMAP[offset + 1]!;
     out[dest + 2] = COLORMAP[offset + 2]!;
     out[dest + 3] = COLORMAP[offset + 3]!;
+  }
+  return out;
+}
+
+/**
+ * Colour for a max-depth difference `h − h_base` in metres: green for drier
+ * (negative), red for wetter (positive), scaled to the ±1 m range; no change
+ * is transparent.
+ */
+export function differenceColour(
+  diffM: number,
+): [number, number, number, number] {
+  const t = clamp(diffM / DIFFERENCE_RANGE_M, -1, 1);
+  if (t === 0) {
+    return [0, 0, 0, 0];
+  }
+  const rgb = t < 0 ? DRY_RGB : WET_RGB;
+  return [rgb[0], rgb[1], rgb[2], Math.round(Math.abs(t) * 255)];
+}
+
+/** Expand two quantised max layers (run vs do-nothing) to RGBA difference pixels. */
+export function applyDifferenceMap(
+  runMax: Uint8Array,
+  baseMax: Uint8Array,
+  out: Uint8ClampedArray = new Uint8ClampedArray(runMax.length * 4),
+): Uint8ClampedArray {
+  for (let i = 0; i < runMax.length; i++) {
+    const diffM = (runMax[i]! - (baseMax[i] ?? 0)) * DEPTH_STEP_M;
+    out.set(differenceColour(diffM), i * 4);
   }
   return out;
 }

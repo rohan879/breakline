@@ -4,16 +4,25 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import type {
+  ArmId,
+  DataIndex,
   RunMetrics,
   RunRecord,
   SessionEvent,
+  SessionInfo,
 } from "../contracts";
 import { reduceAll } from "../lib/reducer";
 import {
+  MAIN_KEY,
   chartPoints,
-  chartSeries,
   chartXLabel,
+  comparisonKey,
+  dotKey,
+  mainSeriesEnd,
+  mergeChartData,
+  matchingSessions,
   roundMarkers,
+  type ComparisonLine,
 } from "./chart";
 
 function loadRecordedFixture(): SessionEvent[] {
@@ -139,21 +148,146 @@ describe("progress chart data", () => {
       { round: 2, t: 10, sims: 2 },
     ]);
 
-    // The step line is carried to the end of the session on both axes.
-    const byTime = chartSeries(view.best, markers, "t");
-    expect(byTime.map((p) => [p.t, p.score])).toEqual([
-      [1, -0.21],
-      [10, -0.21],
-    ]);
-    const bySims = chartSeries(view.best, markers, "sims");
-    expect(bySims.map((p) => [p.sims, p.score])).toEqual([
-      [1, -0.21],
-      [2, -0.21],
-    ]);
+    // The main line ends at the last completed round on both axes.
+    expect(mainSeriesEnd(view.best, markers, "t")).toBe(10);
+    expect(mainSeriesEnd(view.best, markers, "sims")).toBe(2);
   });
 
   it("labels both x measures", () => {
     expect(chartXLabel("t")).toBe("Seconds since start");
     expect(chartXLabel("sims")).toBe("Simulations");
+  });
+});
+
+function sessionInfo(
+  sessionId: string,
+  overrides: {
+    siteId?: string;
+    eventId?: string;
+    budget?: number;
+    areas?: string[];
+    arm?: ArmId;
+    status?: SessionInfo["status"];
+  } = {},
+): SessionInfo {
+  return {
+    session_id: sessionId,
+    created_utc: "2026-12-19T00:00:00Z",
+    site_id: overrides.siteId ?? "bewdley",
+    brief: {
+      site_id: overrides.siteId ?? "bewdley",
+      event_id: overrides.eventId ?? "nov2000",
+      climate_uplift_pct: 0,
+      budget_gbp: overrides.budget ?? 15_000_000,
+      priority_areas: overrides.areas ?? ["severnside_north", "beales_corner"],
+      max_new_flooded_properties: 0,
+      max_downstream_rise_m: 0.05,
+      notes: "",
+    },
+    arm: {
+      arm_id: overrides.arm ?? "ultrafast",
+      provider: "fireworks",
+      proposer_model: "m",
+      feedback: true,
+      escalation: true,
+      max_session_usd: 1,
+      rounds: 8,
+      strategists: 4,
+      schemes_per_call: 4,
+      verify_top: 4,
+      seed: 0,
+    },
+    status: overrides.status ?? "completed",
+  };
+}
+
+describe("progress chart comparison lines (WEB §4.3)", () => {
+  it("matches other sessions with the same site, event, budget and priority areas", () => {
+    const current = sessionInfo("current");
+    const index: DataIndex = {
+      sites: [],
+      sessions: [
+        current,
+        sessionInfo("same-reordered-areas", {
+          areas: ["beales_corner", "severnside_north"],
+          arm: "random",
+        }),
+        sessionInfo("cancelled", { status: "cancelled", arm: "nsga" }),
+        sessionInfo("other-site", { siteId: "ironbridge" }),
+        sessionInfo("other-event", { eventId: "oct1998" }),
+        sessionInfo("other-budget", { budget: 10_000_000 }),
+        sessionInfo("other-areas", { areas: ["beales_corner"] }),
+        sessionInfo("running", { status: "running" }),
+        sessionInfo("failed", { status: "failed" }),
+      ],
+    };
+    expect(matchingSessions(index, current).map((s) => s.session_id)).toEqual([
+      "same-reordered-areas",
+      "cancelled",
+    ]);
+  });
+
+  it("ends the main line at R8 (29.7 s) while a comparison runs to 67 s (session 40173eee)", () => {
+    // Session 40173eee: its only feasible best is at 29.4 s; the R8 round
+    // completes at 29.7 s. Comparison nsga ca5a runs to 67.3 s.
+    const main = [
+      { t: 29.4, sims: 1, score: 96.72, runId: "r08-s2-3" },
+    ];
+    const markers = [{ round: 8, t: 29.7, sims: 2 }];
+    const lines: ComparisonLine[] = [
+      {
+        sessionId: "nsga-ca5a",
+        arm: "nsga",
+        points: [
+          { t: 10, sims: 1, score: 5 },
+          { t: 67.3, sims: 5, score: 60 },
+        ],
+      },
+    ];
+    const mainEnd = mainSeriesEnd(main, markers, "t");
+    expect(mainEnd).toBe(29.7);
+
+    const rows = mergeChartData(main, mainEnd, lines, "t");
+    expect(rows.map((row) => row.t)).toEqual([10, 29.4, 29.7, 67.3]);
+    // Main: value from its point to its end, null after; dot only at 29.4.
+    expect(rows.map((row) => row[MAIN_KEY])).toEqual([
+      null,
+      96.72,
+      96.72,
+      null,
+    ]);
+    expect(rows.map((row) => row[dotKey(MAIN_KEY)])).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+    // Comparison: carried between its own points, null after its last point.
+    const key = comparisonKey("nsga-ca5a");
+    expect(rows.map((row) => row[key])).toEqual([5, 5, 5, 60]);
+    expect(rows.map((row) => row[dotKey(key)])).toEqual([
+      true,
+      false,
+      false,
+      true,
+    ]);
+
+    // Same ends on the simulations axis (best at sims 1, R8 marker at sims 2).
+    const bySims = mergeChartData(main, 2, lines, "sims");
+    expect(bySims.map((row) => row.sims)).toEqual([1, 2, 5]);
+    expect(bySims.map((row) => row[MAIN_KEY])).toEqual([96.72, 96.72, null]);
+    expect(bySims.map((row) => row[dotKey(MAIN_KEY)])).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(bySims.map((row) => row[key])).toEqual([5, 5, 60]);
+  });
+
+  it("ends each series at its own last point without comparisons", () => {
+    const main = [{ t: 1, sims: 1, score: -0.2 }];
+    expect(mergeChartData(main, null, [], "t")).toEqual([
+      { t: 1, main: -0.2, [dotKey(MAIN_KEY)]: true },
+    ]);
   });
 });

@@ -5,6 +5,8 @@ import {
   COLORMAP_ENTRIES,
   DEFENCE_RGB,
   applyColormap,
+  applyDifferenceMap,
+  differenceColour,
   maskToRgba,
 } from "./colormap";
 
@@ -66,6 +68,33 @@ describe("applyColormap", () => {
     const result = applyColormap(new Uint8Array([0, 60]), out);
     expect(result).toBe(out);
     expect(Array.from(out.slice(4, 8))).toEqual(entry(60));
+  });
+});
+
+describe("difference map (WEB §4.2)", () => {
+  it("is transparent for no change, green for drier and red for wetter within ±1 m", () => {
+    expect(differenceColour(0)).toEqual([0, 0, 0, 0]);
+    // −0.5 m: drier, half of the ±1 m range -> half alpha of protected green.
+    expect(differenceColour(-0.5)).toEqual([0x3f, 0xb9, 0x50, 128]);
+    // +1 m: wetter, full range -> full alpha of flooded red.
+    expect(differenceColour(1)).toEqual([0xf8, 0x51, 0x49, 255]);
+    // Values beyond ±1 m clamp to the full-range colour.
+    expect(differenceColour(2.5)).toEqual([0xf8, 0x51, 0x49, 255]);
+    expect(differenceColour(-2.5)).toEqual([0x3f, 0xb9, 0x50, 255]);
+  });
+
+  it("computes h − h_base per cell from the quantised max layers", () => {
+    // Max layers are quantised at 0.05 m: (q − q_base) × 0.05.
+    const runMax = new Uint8Array([10, 10, 0, 40]);
+    const baseMax = new Uint8Array([10, 0, 4, 0]);
+    const out = applyDifferenceMap(runMax, baseMax);
+    expect(Array.from(out.slice(0, 4))).toEqual([0, 0, 0, 0]);
+    // +0.5 m wetter.
+    expect(Array.from(out.slice(4, 8))).toEqual([0xf8, 0x51, 0x49, 128]);
+    // −0.2 m drier.
+    expect(Array.from(out.slice(8, 12))).toEqual([0x3f, 0xb9, 0x50, 51]);
+    // +2.0 m wetter clamps at the ±1 m end of the range.
+    expect(Array.from(out.slice(12, 16))).toEqual([0xf8, 0x51, 0x49, 255]);
   });
 });
 

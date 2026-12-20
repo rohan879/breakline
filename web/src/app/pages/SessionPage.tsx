@@ -6,11 +6,10 @@ import { dataSource } from "../../datasource";
 import { Detail } from "../../detail/Detail";
 import { formatGbpCompact } from "../../lib/format";
 import { ProgressChart } from "../../session/ProgressChart";
+import { TimingBars } from "../../session/TimingBars";
 import {
   displayedRound,
   latestRound,
-  nextPinnedRound,
-  roundsTotal,
   selectedRunId,
 } from "../../session/selection";
 import { SPEEDS, createSessionStore, formatSpeed } from "../../session/store";
@@ -52,11 +51,19 @@ export function SessionPage() {
   const cancel = useStore(store, (state) => state.cancel);
 
   const round = displayedRound(view, pinnedRound);
-  const total = roundsTotal(view);
   const latest = latestRound(view);
   const runId = selectedRunId(view, round, selected);
   const run =
     runId !== undefined && runId !== null ? view.runs[runId] : undefined;
+  const strategist = run?.scheme.origin.strategist ?? null;
+  const runRound =
+    run !== undefined && run.round !== null
+      ? view.rounds.find((entry) => entry.round === run.round)
+      : undefined;
+  const runCall =
+    strategist !== null && runRound !== undefined
+      ? (runRound.calls[strategist] ?? null)
+      : null;
   const siteId = info?.site_id;
   const brief = info?.brief;
   const armId = info?.arm.arm_id;
@@ -186,40 +193,17 @@ export function SessionPage() {
 
         <Panel label="Wall" className="min-h-0 overflow-auto">
           {manifest && siteId && info ? (
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-2 text-xs text-muted">
-                <button
-                  type="button"
-                  aria-label="Previous round"
-                  className="rounded border border-panel px-1.5 text-text"
-                  disabled={round <= 1}
-                  onClick={() => setRound(Math.max(1, round - 1))}
-                >
-                  ◀
-                </button>
-                <span>
-                  Round {round} of {total}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Next round"
-                  className="rounded border border-panel px-1.5 text-text"
-                  disabled={round >= latest}
-                  onClick={() => setRound(nextPinnedRound(round, latest))}
-                >
-                  ▶
-                </button>
-              </div>
-              <Wall
-                view={view}
-                round={round}
-                source={dataSource}
-                siteId={siteId}
-                manifest={manifest}
-                selectedRunId={runId ?? undefined}
-                onSelectRun={selectRun}
-              />
-            </div>
+            <Wall
+              view={view}
+              round={round}
+              source={dataSource}
+              siteId={siteId}
+              manifest={manifest}
+              selectedRunId={runId ?? undefined}
+              onSelectRun={selectRun}
+              latestRound={latest}
+              onChangeRound={setRound}
+            />
           ) : (
             <span className="text-xs">
               {load === "error" ? "Session unavailable." : "Loading session…"}
@@ -230,6 +214,16 @@ export function SessionPage() {
         <Panel label="Detail" className="min-h-0 overflow-auto">
           <Detail
             run={run}
+            verifiedRun={
+              runId !== undefined && runId !== null
+                ? view.runs[`v-${runId}`]
+                : undefined
+            }
+            baselineRunId={
+              view.baselineRunId ??
+              (view.runs["b-nothing"] !== undefined ? "b-nothing" : undefined)
+            }
+            call={runCall}
             source={dataSource}
             sessionId={info?.session_id ?? sessionId}
             siteId={siteId}
@@ -239,26 +233,10 @@ export function SessionPage() {
 
         <div className="col-span-3 grid grid-cols-[minmax(0,1fr)_320px] gap-2">
           <Panel label="Progress chart">
-            <ProgressChart view={view} />
+            <ProgressChart view={view} source={dataSource} />
           </Panel>
           <Panel label="Round timing">
-            {view.rounds.some((entry) => entry.endedT !== undefined) ? (
-              <ul className="flex flex-col gap-1 text-xs">
-                {view.rounds.map((entry) => (
-                  <li key={entry.round} className="flex justify-between gap-2">
-                    <span className="text-muted">Round {entry.round}</span>
-                    <span className="tabular-nums">
-                      LLM {(entry.llmS ?? 0).toFixed(1)} s · sim{" "}
-                      {(entry.simS ?? 0).toFixed(1)} s
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <span className="text-xs text-muted">
-                No completed rounds yet.
-              </span>
-            )}
+            <TimingBars view={view} />
           </Panel>
         </div>
       </div>

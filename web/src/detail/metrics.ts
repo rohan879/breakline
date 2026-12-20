@@ -139,6 +139,27 @@ export function metricRows(metrics: RunMetrics): MetricRow[] {
   ];
 }
 
+export interface FullWindowRow {
+  key: keyof RunMetrics;
+  label: string;
+  screen: string;
+  full: string;
+}
+
+/** Screen and verified full-window metrics side by side (WEB §4.2). */
+export function fullWindowRows(
+  screen: RunMetrics,
+  full: RunMetrics,
+): FullWindowRow[] {
+  const fullByKey = new Map(metricRows(full).map((row) => [row.key, row.value]));
+  return metricRows(screen).map((row) => ({
+    key: row.key,
+    label: row.label,
+    screen: row.value,
+    full: fullByKey.get(row.key) ?? "—",
+  }));
+}
+
 const SEVERITY_RANK: Record<Diagnostic["severity"], number> = {
   critical: 3,
   warning: 2,

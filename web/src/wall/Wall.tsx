@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { SiteManifest } from "../contracts";
 import type { DataSource } from "../datasource";
 import type { SessionView } from "../lib/reducer";
+import { nextPinnedRound } from "../session/selection";
 import { loadSiteAssets, type SiteAssets } from "./assets";
 import { RunFramesStore } from "./frames";
 import { buildWallSlots, type WallRun, type WallSlot } from "./layout";
@@ -32,6 +33,9 @@ export interface WallProps {
   manifest: SiteManifest;
   selectedRunId?: string;
   onSelectRun?: (runId: string) => void;
+  /** Latest round for the scrubber, shown beside the do-nothing reference. */
+  latestRound: number;
+  onChangeRound: (round: number | null) => void;
 }
 
 export function Wall({
@@ -42,6 +46,8 @@ export function Wall({
   manifest,
   selectedRunId,
   onSelectRun,
+  latestRound,
+  onChangeRound,
 }: WallProps) {
   const grid = manifest.grid;
   const renderGrid = manifest.render_grid;
@@ -135,13 +141,31 @@ export function Wall({
   );
 
   return (
-    <div className="flex h-full flex-col gap-2">
-      <div className="flex items-start justify-between gap-2">
-        <div className="text-xs text-muted">
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      <div className="flex shrink-0 items-center gap-2 text-xs text-muted">
+        <button
+          type="button"
+          aria-label="Previous round"
+          className="rounded border border-panel px-1.5 text-text"
+          disabled={round <= 1}
+          onClick={() => onChangeRound(Math.max(1, round - 1))}
+        >
+          ◀
+        </button>
+        <span>
           Round {round} of {roundsTotal}
-        </div>
+        </span>
+        <button
+          type="button"
+          aria-label="Next round"
+          className="rounded border border-panel px-1.5 text-text"
+          disabled={round >= latestRound}
+          onClick={() => onChangeRound(nextPinnedRound(round, latestRound))}
+        >
+          ▶
+        </button>
         {baselineSlot && (
-          <div className="w-44">
+          <div className="ml-auto w-16">
             <Tile
               slot={baselineSlot}
               bitmaps={store?.bitmaps(baselineSlot.run!.run_id) ?? null}
@@ -166,15 +190,17 @@ export function Wall({
         </p>
       )}
 
-      <div data-testid="wall-grid" className="grid grid-cols-4 gap-2">
+      <div
+        data-testid="wall-grid"
+        className="grid min-h-0 flex-1 grid-cols-4 grid-rows-4 gap-2"
+      >
         {slots.map((slot) => {
           const hasTile = slot.run !== undefined || slot.pending;
           if (!hasTile) {
             return (
               <div
                 key={slot.index}
-                className="rounded border border-panel/40"
-                style={{ aspectRatio: `${grid.cols} / ${grid.rows}` }}
+                className="min-h-0 rounded border border-panel/40"
               />
             );
           }

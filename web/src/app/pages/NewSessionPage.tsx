@@ -58,6 +58,8 @@ export function NewSessionPage() {
                 source={dataSource}
                 siteId={siteId}
                 manifest={manifest}
+                latestRound={1}
+                onChangeRound={() => undefined}
               />
             )}
           </Panel>

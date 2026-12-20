@@ -172,7 +172,6 @@ export function Tile({
   const basemapCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const { width, height } = canvasSize(grid);
-  const aspectRatio = `${grid.cols} / ${grid.rows}`;
 
   // Draw the basemap once per tile into an offscreen canvas (WEB §4.1).
   useEffect(() => {
@@ -292,7 +291,7 @@ export function Tile({
             : "border-panel";
 
   const cardClass = [
-    "flex w-full flex-col overflow-hidden rounded border bg-panel/60 text-left transition-colors",
+    "flex h-full min-h-0 w-full flex-col overflow-hidden rounded border bg-panel/60 text-left transition-colors",
     borderClass,
     selected ? "ring-1 ring-text/60" : "",
   ]
@@ -322,36 +321,30 @@ export function Tile({
       </div>
 
       {slot.state === "pending" && (
-        <div
-          className="shimmer flex items-center justify-center bg-panel/40 text-[10px] text-muted"
-          style={{ aspectRatio }}
-        >
+        <div className="shimmer flex min-h-0 flex-1 items-center justify-center bg-panel/40 text-[10px] text-muted">
           simulating
         </div>
       )}
 
       {slot.state === "not_simulated" && (
-        <div
-          className="flex flex-col items-center justify-center gap-1 px-2 py-3 text-center"
-          style={{ aspectRatio }}
-        >
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 overflow-hidden px-1 py-1 text-center">
           <span aria-hidden="true" className="text-base leading-none text-muted">
             ✕
           </span>
-          <span className="text-[10px] leading-tight text-muted">
+          <span className="line-clamp-2 text-[10px] leading-tight text-muted">
             {message}
           </span>
         </div>
       )}
 
       {showCanvas && (
-        <div className="relative">
+        <div className="relative min-h-0 flex-1">
           <canvas
             ref={canvasRef}
             width={width}
             height={height}
             aria-label={`${headerName} depth map`}
-            className="block h-auto w-full"
+            className="block h-full w-full object-contain"
             style={{ imageRendering: "pixelated" }}
           />
           {framesFailed && bitmaps === null && (

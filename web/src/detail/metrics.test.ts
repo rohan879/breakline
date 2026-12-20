@@ -4,7 +4,12 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import type { Diagnostic, RunMetrics, SessionEvent } from "../contracts";
-import { formatInteger, metricRows, sortDiagnostics } from "./metrics";
+import {
+  formatInteger,
+  fullWindowRows,
+  metricRows,
+  sortDiagnostics,
+} from "./metrics";
 
 function recordedRun(runId: string): RunMetrics {
   const path = fileURLToPath(
@@ -100,6 +105,35 @@ describe("Detail metrics table", () => {
     expect(formatInteger(0)).toBe("0");
     expect(formatInteger(1234)).toBe("1,234");
     expect(formatInteger(1234567)).toBe("1,234,567");
+  });
+});
+
+describe("full-window block (WEB §4.2)", () => {
+  it("puts the verified full-window metrics side by side with the screen metrics", () => {
+    const screen = metrics({
+      properties_protected: 20,
+      properties_flooded: 12,
+      score: 39.2739,
+      cost_gbp: 9_600_000,
+    });
+    const full = metrics({
+      properties_protected: 18,
+      properties_flooded: 11,
+      score: 35.1,
+      cost_gbp: 9_600_000,
+    });
+    const rows = fullWindowRows(screen, full);
+    expect(rows.map((row) => row.label)).toEqual(
+      metricRows(screen).map((row) => row.label),
+    );
+    const protectedRow = rows.find(
+      (row) => row.label === "Properties protected",
+    );
+    expect(protectedRow?.screen).toBe("20");
+    expect(protectedRow?.full).toBe("18");
+    const costRow = rows.find((row) => row.label === "Cost");
+    expect(costRow?.screen).toBe("£9.6M (screening ±50%)");
+    expect(costRow?.full).toBe("£9.6M (screening ±50%)");
   });
 });
 

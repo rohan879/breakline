@@ -10,12 +10,12 @@ export function Panel({ label, children, className = "" }: PanelProps) {
   return (
     <section
       aria-label={label}
-      className={`rounded border border-panel bg-panel/40 p-4 ${className}`}
+      className={`flex flex-col rounded border border-panel bg-panel/40 p-4 ${className}`}
     >
-      <h2 className="text-xs font-medium tracking-wide text-muted uppercase">
+      <h2 className="shrink-0 text-xs font-medium tracking-wide text-muted uppercase">
         {label}
       </h2>
-      <div className="mt-2 text-sm text-muted">{children}</div>
+      <div className="mt-2 min-h-0 flex-1 text-sm text-muted">{children}</div>
     </section>
   );
 }
