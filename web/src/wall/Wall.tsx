@@ -166,7 +166,7 @@ export function Wall({
         </p>
       )}
 
-      <div className="grid grid-cols-4 gap-2">
+      <div data-testid="wall-grid" className="grid grid-cols-4 gap-2">
         {slots.map((slot) => {
           const hasTile = slot.run !== undefined || slot.pending;
           if (!hasTile) {

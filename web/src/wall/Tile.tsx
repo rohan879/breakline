@@ -386,6 +386,7 @@ export function Tile({
     return (
       <button
         type="button"
+        data-testid="wall-tile"
         className={cardClass}
         aria-pressed={selected}
         onClick={() => onSelect(runId)}
@@ -394,5 +395,9 @@ export function Tile({
       </button>
     );
   }
-  return <div className={cardClass}>{content}</div>;
+  return (
+    <div data-testid="wall-tile" className={cardClass}>
+      {content}
+    </div>
+  );
 }

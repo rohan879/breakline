@@ -1,0 +1,170 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "asset_id": "143094",
+        "kind": "wall",
+        "crest_m_aod": 42.5,
+        "crest_source": "fallback",
+        "built": null
+      },
+      "geometry": {
+        "type": "MultiLineString",
+        "coordinates": [
+          [
+            [
+              366659.23088290484,
+              303749.89156155236
+            ],
+            [
+              366663.1103704137,
+              303762.88030316104
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "asset_id": "143096",
+        "kind": "wall",
+        "crest_m_aod": 42.5,
+        "crest_source": "fallback",
+        "built": null
+      },
+      "geometry": {
+        "type": "MultiLineString",
+        "coordinates": [
+          [
+            [
+              366630.03471061203,
+              303766.22195190814
+            ],
+            [
+              366640.16779748193,
+              303783.0612432951
+            ],
+            [
+              366655.03894771205,
+              303780.1781887713
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "asset_id": "152891",
+        "kind": "wall",
+        "crest_m_aod": 45.82,
+        "crest_source": "actual",
+        "built": null
+      },
+      "geometry": {
+        "type": "MultiLineString",
+        "coordinates": [
+          [
+            [
+              366851.13748392015,
+              304059.9464549662
+            ],
+            [
+              366857.5400564995,
+              304075.81044582836
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "asset_id": "53107",
+        "kind": "demountable",
+        "crest_m_aod": 42.5,
+        "crest_source": "effective",
+        "built": "2003"
+      },
+      "geometry": {
+        "type": "MultiLineString",
+        "coordinates": [
+          [
+            [
+              367216.47179836774,
+              303435.5149086532
+            ],
+            [
+              367149.42638641875,
+              303450.8737900292
+            ],
+            [
+              367116.8409360034,
+              303467.00163634325
+            ],
+            [
+              367107.3278927634,
+              303471.6268971093
+            ],
+            [
+              367062.2652186909,
+              303504.41459204385
+            ],
+            [
+              367005.8952641943,
+              303546.6237526627
+            ],
+            [
+              366985.86952889926,
+              303558.1063607961
+            ],
+            [
+              366956.31833605,
+              303572.32358025125
+            ],
+            [
+              366941.67212536524,
+              303578.54144136293
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "asset_id": "53108",
+        "kind": "demountable",
+        "crest_m_aod": 41.95,
+        "crest_source": "effective",
+        "built": "2003"
+      },
+      "geometry": {
+        "type": "MultiLineString",
+        "coordinates": [
+          [
+            [
+              366941.67212536524,
+              303578.54144136293
+            ],
+            [
+              366880.10116573505,
+              303602.2100034047
+            ],
+            [
+              366812.30138139485,
+              303635.4886813365
+            ],
+            [
+              366749.63893313456,
+              303677.5213150006
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}
