@@ -31,6 +31,7 @@ from breakline.sites.build.events import build_event, collect_q_stage_pairs, res
 from breakline.sites.build.manifest import build_manifest, compute_boundaries, write_manifest
 from breakline.sites.build.outlines import build_outlines, validation_event_ids
 from breakline.sites.build.rating import fit_rating, rating_warnings
+from breakline.sites.build.scenery import OSM_ATTRIBUTION
 from breakline.sites.build.web import write_web
 from breakline.sites.config_model import CONFIG_DIR, SiteConfig, load_config
 from breakline.sites.sources import RAW_ROOT, fetch_all
@@ -296,7 +297,11 @@ def build(
         default_event=cfg.default_event,
         building_count=len(building_features),
         property_count=property_count,
-        attribution=[EA_ATTRIBUTION, OS_ATTRIBUTION],
+        attribution=[
+            EA_ATTRIBUTION,
+            OS_ATTRIBUTION,
+            *([OSM_ATTRIBUTION] if (out_dir / "web" / "scenery.json").exists() else []),
+        ],
         limitations=list(cfg.limitations),
     )
 

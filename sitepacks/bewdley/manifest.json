@@ -154,7 +154,8 @@
   "property_count": 1076,
   "attribution": [
     "Contains Environment Agency information \u00a9 Environment Agency and/or database right",
-    "Contains OS data \u00a9 Crown copyright and database right 2026"
+    "Contains OS data \u00a9 Crown copyright and database right 2026",
+    "\u00a9 OpenStreetMap contributors"
   ],
   "limitations": [
     "LiDAR (composite, post-2006) contains the permanent Severnside walls but not demountables.",
