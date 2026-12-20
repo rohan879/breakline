@@ -6,9 +6,9 @@ function secs(t: number): string {
   return `${t.toFixed(1)} s`;
 }
 
-function homes(n: number): string {
-  if (n === 0) return "no homes";
-  return `${n} ${n === 1 ? "home" : "homes"}`;
+function properties(n: number): string {
+  if (n === 0) return "no properties";
+  return `${n} ${n === 1 ? "property" : "properties"}`;
 }
 
 /** Properties kept dry by the run that set the target (the side whose final best equals it). */
@@ -44,12 +44,12 @@ export function raceNote(
   if (target === null) {
     return "Neither model found a defence that meets the brief, so there is no target to race to.";
   }
-  const protects = protectedByTarget === null ? "" : `protects ${homes(protectedByTarget)}`;
+  const protects = protectedByTarget === null ? "" : `protects ${properties(protectedByTarget)}`;
   const what =
     feasibleA && feasibleB
       ? protects === ""
-        ? "Both models found defences that meet the brief; the target is the stronger one."
-        : `Both models found defences that meet the brief; the target is the stronger one, and it ${protects}.`
+        ? "Both models found defences that meet the brief; the target is the weaker of their best, so both can reach it."
+        : `Both models found defences that meet the brief; the target is the weaker of their best, so both can reach it, and it ${protects}.`
       : protects === ""
         ? "The only defence either model found that meets the brief."
         : `The only defence either model found that meets the brief ${protects}.`;

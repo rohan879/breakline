@@ -8,27 +8,27 @@ describe("race note (WEB §4.5)", () => {
     const summary: RaceSummary = { target: -0.0901, a: { reachedT: 29.4, endT: 54.2 }, b: { reachedT: null, endT: 53.7 } };
     const note = raceNote(summary, "Ultra-fast", "Standard", true, false, 0);
     expect(note).toBe(
-      "The only defence either model found that meets the brief protects no homes. Ultra-fast found it at 29.4 s; Standard never did.",
+      "The only defence either model found that meets the brief protects no properties. Ultra-fast found it at 29.4 s; Standard never did.",
     );
     // The score belongs on the chart axis, not in the sentence.
     expect(note).not.toContain("0.09");
   });
 
-  it("counts homes and swaps the names when the second side found it", () => {
+  it("counts properties and swaps the names when the second side found it", () => {
     const summary: RaceSummary = { target: 1, a: { reachedT: null, endT: 50 }, b: { reachedT: 12, endT: 50 } };
     expect(raceNote(summary, "Ultra-fast", "Standard", false, true, 1)).toBe(
-      "The only defence either model found that meets the brief protects 1 home. Standard found it at 12.0 s; Ultra-fast never did.",
+      "The only defence either model found that meets the brief protects 1 property. Standard found it at 12.0 s; Ultra-fast never did.",
     );
   });
 
-  it("shows a multiple only for two unequal positive times", () => {
+  it("calls the target the weaker of both bests, and shows a multiple only for two unequal positive times", () => {
     const both: RaceSummary = { target: 1, a: { reachedT: 10, endT: 50 }, b: { reachedT: 32, endT: 50 } };
     expect(raceNote(both, "Ultra-fast", "Standard", true, true, 3)).toBe(
-      "Both models found defences that meet the brief; the target is the stronger one, and it protects 3 homes. Ultra-fast reached it at 10.0 s; Standard at 32.0 s. Ultra-fast got there 3.2× sooner.",
+      "Both models found defences that meet the brief; the target is the weaker of their best, so both can reach it, and it protects 3 properties. Ultra-fast reached it at 10.0 s; Standard at 32.0 s. Ultra-fast got there 3.2× sooner.",
     );
     const equal: RaceSummary = { target: 1, a: { reachedT: 10, endT: 50 }, b: { reachedT: 10, endT: 50 } };
     expect(raceNote(equal, "A", "B", true, true, null)).toBe(
-      "Both models found defences that meet the brief; the target is the stronger one. A reached it at 10.0 s; B at 10.0 s.",
+      "Both models found defences that meet the brief; the target is the weaker of their best, so both can reach it. A reached it at 10.0 s; B at 10.0 s.",
     );
   });
 
