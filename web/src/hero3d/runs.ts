@@ -7,6 +7,20 @@ export function isBaselineRun(runId: string): boolean {
   return runId === BASELINE_RUN || runId === VERIFIED_BASELINE_RUN;
 }
 
+export function referenceIdFor(window: RunRecord["window"]): string {
+  return window === "full" ? VERIFIED_BASELINE_RUN : BASELINE_RUN;
+}
+
+export function canCompareIn3D(run: RunRecord, reference?: RunRecord): boolean {
+  return (
+    !isBaselineRun(run.run_id) &&
+    !!run.frames_file &&
+    reference?.run_id === referenceIdFor(run.window) &&
+    reference.window === run.window &&
+    !!reference.frames_file
+  );
+}
+
 export interface ResolvedRuns {
   primary: RunRecord;
   compare: RunRecord | null;
@@ -24,8 +38,7 @@ function referenceFor(
   if (isBaselineRun(record.run_id)) {
     return null;
   }
-  const wanted =
-    record.window === "full" ? VERIFIED_BASELINE_RUN : BASELINE_RUN;
+  const wanted = referenceIdFor(record.window);
   const reference = records.get(wanted);
   // Protection is only meaningful against the do-nothing run of the same window.
   return reference !== undefined && reference.window === record.window
@@ -77,8 +90,7 @@ function resolveCompare(
   if (compare === undefined) {
     throw new Error(`run ${compareRunId} is not in this session`);
   }
-  const wanted =
-    compare.window === "full" ? VERIFIED_BASELINE_RUN : BASELINE_RUN;
+  const wanted = referenceIdFor(compare.window);
   const primary = records.get(wanted);
   if (primary === undefined || primary.window !== compare.window) {
     throw new Error(

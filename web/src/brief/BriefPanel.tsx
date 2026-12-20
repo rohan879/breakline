@@ -23,7 +23,7 @@ const ARM_LABELS: Record<ArmChoice, string> = {
 };
 
 const inputClass =
-  "rounded border border-panel bg-bg px-2 py-1 text-sm text-text";
+  "rounded border border-control bg-bg px-2 py-1 text-sm text-text";
 
 function numberOr(value: number, fallback: number): number {
   return Number.isFinite(value) ? value : fallback;
@@ -77,7 +77,7 @@ export function BriefPanel({
       </div>
 
       {nexus && (
-        <div className="flex flex-col gap-1 border-b border-panel pb-3">
+        <div className="flex flex-col gap-1 border-b border-rule pb-3">
           <label htmlFor="brief-text" className="text-muted">
             Describe the brief
           </label>
@@ -89,7 +89,7 @@ export function BriefPanel({
           />
           <button
             type="button"
-            className="self-start rounded border border-panel px-2 py-1 text-text disabled:opacity-50"
+            className="self-start rounded border border-control px-2 py-1 text-text disabled:opacity-50"
             disabled={parsing || text.trim() === ""}
             onClick={() => void parse(text)}
           >
@@ -265,7 +265,7 @@ export function BriefPanel({
 
       <button
         type="submit"
-        className="rounded border border-ultrafast px-3 py-1.5 font-medium text-ultrafast disabled:opacity-50"
+        className="rounded border border-ultrafast px-3 py-1.5 font-semibold text-ultrafast disabled:opacity-50"
         disabled={starting}
       >
         {starting ? "Starting…" : "Run"}

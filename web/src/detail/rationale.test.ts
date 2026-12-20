@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { LlmCall, Scheme } from "../contracts";
-import { modelLabel, originLine } from "./rationale";
+import { displayRationale, modelLabel, originLine } from "./rationale";
 
 function call(overrides: Partial<LlmCall> = {}): LlmCall {
   return {
@@ -24,6 +24,13 @@ function scheme(origin: Scheme["origin"]): Scheme {
 }
 
 describe("rationale origin line (WEB §4.2)", () => {
+  it("suppresses only missing text and the exact placeholder", () => {
+    expect(displayRationale(undefined)).toBeNull();
+    expect(displayRationale("")).toBeNull();
+    expect(displayRationale("Placeholder")).toBeNull();
+    expect(displayRationale("Placeholder for a gate")).toBe("Placeholder for a gate");
+  });
+
   it("formats strategist · model · round · from parent (spec example)", () => {
     const line = originLine(
       scheme({

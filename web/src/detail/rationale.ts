@@ -3,6 +3,10 @@ import { modelLabel } from "../lib/format";
 
 export { modelLabel };
 
+export function displayRationale(text: Scheme["rationale"]): string | null {
+  return !text || text === "Placeholder" ? null : text;
+}
+
 /**
  * Origin line under the rationale (WEB §4.2):
  * `strategist · model · round N · from <parent>`. The model comes from the

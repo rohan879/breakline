@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
-import { commitUrl, normaliseSummary, publicUrl } from "./model";
+import { claimStatus, commitUrl, evidenceResults, normaliseSummary, publicUrl } from "./model";
 import {
   AiContributionSection,
   ClaimsSection,
@@ -12,22 +13,6 @@ import {
   ValidationSection,
 } from "./Sections";
 import type { NormalisedEvidenceSummary } from "./types";
-
-const EMPTY_SUMMARY: NormalisedEvidenceSummary = {
-  generated_utc: "",
-  git_sha: "",
-  validation: [],
-  engine: [],
-  ai_contribution: [],
-  speed: [],
-  llm_micro: [],
-  robustness: [],
-  verification: [],
-  cost_calibration: null,
-  hydraulic_checks: [],
-  user_value: [],
-  claims: [],
-};
 
 async function loadSummary(
   url: string,
@@ -48,7 +33,7 @@ async function loadSummary(
   if (!contentType.toLowerCase().includes("json")) {
     return null;
   }
-  return normaliseSummary(await response.json());
+  return evidenceResults(normaliseSummary(await response.json()));
 }
 
 type LoadState =
@@ -81,55 +66,66 @@ export function EvidencePage() {
   }, [base]);
 
   const summary = state.status === "ready" ? state.summary : null;
-  const view = summary ?? EMPTY_SUMMARY;
-  const props = { summary: view, base };
-
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-8">
-      <header>
-        <h1 className="text-2xl font-semibold">Evidence</h1>
-        {summary !== null && (
-          <p className="mt-1 text-xs text-muted">
-            Generated {summary.generated_utc || "—"} from commit{" "}
+    <div className="mx-auto w-full max-w-6xl space-y-5 p-8">
+      <header className="flex items-center justify-between">
+        <h1 className="text-title font-bold">Evidence</h1>
+        <Link to="/" className="text-ui font-semibold text-action hover:underline">
+          Back to Breakline
+        </Link>
+      </header>
+      {state.status === "loading" && (
+        <p role="status" className="text-muted">Loading evidence…</p>
+      )}
+      {state.status === "error" && (
+        <p role="alert" className="text-body text-flooded">
+          Could not load benchmark results. {state.message}
+        </p>
+      )}
+      {state.status === "ready" && (
+        summary
+          ? <Results summary={summary} base={base} />
+          : <p role="status" className="border-t border-rule pt-5 text-section">Benchmark results pending</p>
+      )}
+    </div>
+  );
+}
+
+function Results({ summary, base }: { summary: NormalisedEvidenceSummary; base: string }) {
+  const props = { summary, base };
+  const hasCosts = summary.cost_calibration !== null || summary.ai_contribution.length > 0;
+  const noTrial = summary.claims.some((claim) => claimStatus(claim, false) === "not measured");
+  return (
+    <>
+      {(summary.generated_utc || (summary.git_sha && summary.git_sha !== "unknown")) && (
+        <p className="text-ui text-muted">
+          {summary.generated_utc && <>Generated {summary.generated_utc}. </>}
+          {summary.git_sha && summary.git_sha !== "unknown" && (
             <a
               href={commitUrl(summary.git_sha)}
               target="_blank"
               rel="noreferrer"
-              className="underline decoration-dotted underline-offset-2"
+              className="text-action hover:underline"
             >
-              {summary.git_sha || "unknown"}
+              Commit {summary.git_sha}
             </a>
-            . Values are tagged measured (from logs and benchmarks) or estimated
-            (cost model).
-          </p>
-        )}
-      </header>
-      {state.status === "loading" && (
-        <p className="text-sm text-muted">Loading evidence…</p>
-      )}
-      {state.status === "error" && (
-        <p className="text-sm text-flooded">
-          Could not load summary.json: {state.message}
+          )}
         </p>
       )}
-      {state.status === "ready" && summary === null && (
-        <p className="text-sm text-muted">
-          summary.json is pending: run <code>breakline bench report</code> to
-          generate it.
-        </p>
+      {summary.claims.length > 0 && <ClaimsSection {...props} />}
+      {(summary.validation.length > 0 || summary.hydraulic_checks.length > 0) && (
+        <ValidationSection {...props} />
       )}
-      {state.status !== "loading" && (
-        <>
-          <ClaimsSection {...props} />
-          <ValidationSection {...props} />
-          <EngineSection {...props} />
-          <AiContributionSection {...props} />
-          <SpeedSection {...props} />
-          <RobustnessSection {...props} />
-          <CostSection {...props} />
-          <UserValueSection {...props} />
-        </>
+      {(summary.engine.length > 0 || summary.llm_micro.length > 0) && (
+        <EngineSection {...props} />
       )}
-    </div>
+      {summary.ai_contribution.length > 0 && <AiContributionSection {...props} />}
+      {summary.speed.length > 0 && <SpeedSection {...props} />}
+      {(summary.robustness.length > 0 || summary.verification.length > 0) && (
+        <RobustnessSection {...props} />
+      )}
+      {hasCosts && <CostSection {...props} />}
+      {(summary.user_value.length > 0 || noTrial) && <UserValueSection {...props} />}
+    </>
   );
 }

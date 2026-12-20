@@ -5,6 +5,7 @@ import {
   armLabel,
   csiLabel,
   formatUtcDate,
+  resolveStory,
   sessionTitle,
   showcaseSessions,
   validationLabel,
@@ -73,6 +74,13 @@ describe("landing helpers", () => {
     expect(formatUtcDate("2026-12-19T12:48:56.301169Z")).toBe("2026-12-19");
   });
 
+  it("hides the export marker from titles without altering the recording", () => {
+    const recording = session({ title: "B1 race:b1 Standard" });
+    expect(sessionTitle(recording, [site()])).toBe("B1 Standard");
+    expect(recording.title).toBe("B1 race:b1 Standard");
+    expect(sessionTitle(session({ title: "race:b1" }), [site()])).toBe("Bewdley — nov2000");
+  });
+
   it("prefers the session title and falls back to site and event", () => {
     expect(sessionTitle(session({ title: "B3 showcase" }), [site()])).toBe(
       "B3 showcase",
@@ -105,5 +113,71 @@ describe("landing helpers", () => {
       "new",
       "old",
     ]);
+  });
+});
+
+describe("recorded story", () => {
+  const fast = session({ session_id: "fast", title: "Race one race:b1" });
+  const standard = session({
+    session_id: "std",
+    title: "race:b1 standard",
+    arm: { arm_id: "standard" },
+  });
+  const random = session({
+    session_id: "random",
+    created_utc: "2026-12-20T00:00:00Z",
+    arm: { arm_id: "random" },
+  });
+
+  it("keeps the flood, AI search and race on the exported pair", () => {
+    const story = resolveStory({
+      sites: [site()],
+      sessions: [random, standard, session({ session_id: "another" }), fast],
+    });
+    expect(story).toEqual({
+      replay: fast,
+      search: fast,
+      pair: { a: "fast", b: "std" },
+    });
+  });
+
+  it("uses token order for multiple pairs, independent of dates and index order", () => {
+    const later = [
+      { ...fast, session_id: "x", title: "race:b2" },
+      { ...standard, session_id: "y", title: "race:b2" },
+    ].map((s) => ({ ...s, created_utc: "2026-12-20T00:00:00Z" }));
+    const sessions = [...later, fast, standard];
+    for (const order of [sessions, [...sessions].reverse()]) {
+      expect(resolveStory({ sites: [site()], sessions: order }).pair).toEqual({
+        a: "fast", b: "std",
+      });
+    }
+  });
+
+  it("falls back to completed AI at a validated site without guessing a pair", () => {
+    const other = session({ session_id: "a", site_id: "other" });
+    const sessions = [other, { ...standard, status: "running" as const }, fast, random];
+    const sites = [site(), site({ site_id: "other", validated: false })];
+    expect(resolveStory({ sites, sessions })).toEqual({
+      replay: fast, search: fast, pair: null,
+    });
+    expect(resolveStory({ sites, sessions: [random] })).toEqual({
+      replay: random, search: undefined, pair: null,
+    });
+    expect(resolveStory({ sites: [], sessions: [] })).toEqual({
+      replay: undefined, search: undefined, pair: null,
+    });
+  });
+
+  it("rejects mismatched limits and ignores dates when choosing an unpaired AI recording", () => {
+    const other = session({
+      session_id: "z",
+      created_utc: "2027-01-01T00:00:00Z",
+    });
+    const changed = {
+      ...standard, brief: { ...standard.brief, max_new_flooded_properties: 2 },
+    };
+    expect(resolveStory({ sites: [site()], sessions: [other, changed, fast] }))
+      .toEqual({ replay: fast, search: fast, pair: null });
   });
 });

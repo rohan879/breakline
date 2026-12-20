@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RunRecord, SessionEvent } from "../contracts";
 import type { DataSource, DecodedFrames } from "../datasource/types";
 import { loadHeroData } from "./data";
+import { canCompareIn3D } from "./runs";
 
 const grid = { rows: 1, cols: 2, dx: 8, x0: 0, y_top: 8 };
 const window = { start_s: 0, end_s: 3600 };
@@ -17,6 +18,27 @@ const record = (run_id: string, frames_file: string | null): RunRecord =>
     frames_file,
     scheme: { scheme_id: run_id, label: run_id, origin: { kind: "random" } },
   }) as RunRecord;
+
+describe("3D comparison links", () => {
+  const scheme = record("x1", "runs/x1.blf.gz");
+  const baseline = record("b-nothing", "runs/b-nothing.blf.gz");
+
+  it("requires frames for a proposal and its same-window reference", () => {
+    expect(canCompareIn3D(scheme, baseline)).toBe(true);
+    expect(canCompareIn3D(baseline, baseline)).toBe(false);
+    expect(canCompareIn3D(scheme, undefined)).toBe(false);
+    expect(canCompareIn3D(scheme, { ...baseline, frames_file: null })).toBe(false);
+    expect(canCompareIn3D({ ...scheme, frames_file: null }, baseline)).toBe(false);
+    expect(canCompareIn3D({ ...scheme, window: "full" }, baseline)).toBe(false);
+    expect(canCompareIn3D(scheme, { ...baseline, run_id: "other" })).toBe(false);
+  });
+
+  it("supports full-window checks and duplicates with a recorded frame path", () => {
+    const full = { ...baseline, window: "full" as const, run_id: "v-b-nothing" };
+    expect(canCompareIn3D({ ...scheme, window: "full" }, full)).toBe(true);
+    expect(canCompareIn3D(record("copy", "runs/x1.blf.gz"), baseline)).toBe(true);
+  });
+});
 
 function fakeSource(records: RunRecord[], framesCalls: unknown[][]): DataSource {
   const frames: DecodedFrames = {

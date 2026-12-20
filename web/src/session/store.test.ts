@@ -102,6 +102,20 @@ describe("session store", () => {
     expect(state.view.verified).toEqual(["v-b-nothing", "v-west-wall"]);
   });
 
+  it("preserves completed metadata while a recorded start event is playing", async () => {
+    const { info } = loadRecordedSession();
+    const { source } = fakeSource([{
+      seq: 0,
+      t: 0,
+      type: "session.started",
+      session: { ...info, status: "running" },
+    }]);
+    const store = createSessionStore(source, info.session_id);
+    await store.getState().start();
+    expect(store.getState().info?.status).toBe("completed");
+    expect(store.getState().view.status).toBe("running");
+  });
+
   it("replays from the first event at the new speed on a speed change", async () => {
     const { events } = loadRecordedSession();
     let release!: () => void;

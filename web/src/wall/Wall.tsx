@@ -146,7 +146,7 @@ export function Wall({
         <button
           type="button"
           aria-label="Previous round"
-          className="rounded border border-panel px-1.5 text-text"
+          className="rounded border border-control px-1.5 py-0.5 text-text disabled:opacity-50"
           disabled={round <= 1}
           onClick={() => onChangeRound(Math.max(1, round - 1))}
         >
@@ -158,14 +158,14 @@ export function Wall({
         <button
           type="button"
           aria-label="Next round"
-          className="rounded border border-panel px-1.5 text-text"
+          className="rounded border border-control px-1.5 py-0.5 text-text disabled:opacity-50"
           disabled={round >= latestRound}
           onClick={() => onChangeRound(nextPinnedRound(round, latestRound))}
         >
           ▶
         </button>
         {baselineSlot && (
-          <div className="ml-auto h-24 w-40">
+          <div className="ml-auto h-16 w-44 [@media(min-height:960px)]:h-24">
             <Tile
               slot={baselineSlot}
               bitmaps={store?.bitmaps(baselineSlot.run!.run_id) ?? null}
@@ -192,7 +192,7 @@ export function Wall({
 
       <div
         data-testid="wall-grid"
-        className="grid min-h-0 flex-1 grid-cols-4 grid-rows-4 gap-2"
+        className="grid min-h-[324px] flex-1 grid-cols-4 grid-rows-4 gap-1 [@media(min-height:900px)]:gap-2"
       >
         {slots.map((slot) => {
           const hasTile = slot.run !== undefined || slot.pending;
@@ -200,7 +200,7 @@ export function Wall({
             return (
               <div
                 key={slot.index}
-                className="min-h-0 rounded border border-panel/40"
+                className="min-h-0 rounded border border-rule/60"
               />
             );
           }

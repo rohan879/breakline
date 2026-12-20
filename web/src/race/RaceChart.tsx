@@ -8,7 +8,7 @@ import {
   YAxis,
 } from "recharts";
 
-import { armLabel } from "../app/landing";
+import { methodLabel } from "../app/landing";
 import type { SessionInfo } from "../contracts";
 import { formatScore } from "../lib/format";
 import type { SessionView } from "../lib/reducer";
@@ -21,7 +21,7 @@ import {
   mergeChartData,
   type ChartRow,
 } from "../session/chart";
-import { speedupText, type RaceSummary } from "./model";
+import type { RaceSummary } from "./model";
 
 const A_COLOUR = "#a371f7";
 const B_COLOUR = "#f0883e";
@@ -38,7 +38,7 @@ export interface RaceChartProps {
 
 /**
  * Best feasible score over time of both sessions on one chart (WEB §4.5),
- * with the target score as a horizontal line and the time-to-target text.
+ * with the target score as a horizontal line.
  */
 export function RaceChart({
   viewA,
@@ -75,13 +75,13 @@ export function RaceChart({
       return <circle cx={props.cx} cy={props.cy} r={2} fill={colour} />;
     };
 
-  const aName = infoA !== null ? armLabel(infoA.arm.arm_id) : "a";
-  const bName = infoB !== null ? armLabel(infoB.arm.arm_id) : "b";
+  const aName = infoA !== null ? methodLabel(infoA.arm.arm_id) : "a";
+  const bName = infoB !== null ? methodLabel(infoB.arm.arm_id) : "b";
   const bKey = bLine !== null ? comparisonKey(bLine.sessionId) : null;
 
   return (
     <div className="flex h-full flex-col gap-2">
-      <div className="h-64 w-full text-xs">
+      <div className="h-40 w-full text-caption [@media(min-height:1060px)]:h-64">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={rows}
@@ -92,8 +92,8 @@ export function RaceChart({
               type="number"
               domain={[0, Math.max(maxT, 1)]}
               allowDecimals
-              stroke="#8b949e"
-              tick={{ fill: "#8b949e", fontSize: 10 }}
+              stroke="var(--color-muted)"
+              tick={{ fill: "var(--color-muted)", fontSize: 12 }}
               tickFormatter={(value: number) =>
                 String(Number(value.toFixed(1)))
               }
@@ -101,21 +101,21 @@ export function RaceChart({
                 value: "Seconds since start",
                 position: "insideBottom",
                 offset: -12,
-                fill: "#8b949e",
-                fontSize: 10,
+                fill: "var(--color-muted)",
+                fontSize: 12,
               }}
             />
             <YAxis
-              stroke="#8b949e"
-              tick={{ fill: "#8b949e", fontSize: 10 }}
+              stroke="var(--color-muted)"
+              tick={{ fill: "var(--color-muted)", fontSize: 12 }}
               tickFormatter={(value: number) => value.toFixed(2)}
               width={48}
             />
             <Tooltip
               contentStyle={{
-                background: "#161b22",
-                border: "1px solid #30363d",
-                fontSize: 11,
+                background: "var(--color-raised)",
+                border: "1px solid var(--color-control)",
+                fontSize: 12,
               }}
               labelFormatter={(value) => `${Number(value).toFixed(1)} s`}
               formatter={(value, name) => [Number(value).toFixed(2), String(name)]}
@@ -124,12 +124,12 @@ export function RaceChart({
               <ReferenceLine
                 y={target}
                 ifOverflow="extendDomain"
-                stroke="#8b949e"
+                stroke="var(--color-muted)"
                 strokeDasharray="4 3"
                 label={{
                   value: `target ${formatScore(target)}`,
-                  fill: "#8b949e",
-                  fontSize: 10,
+                  fill: "var(--color-muted)",
+                  fontSize: 12,
                   position: "insideTopLeft",
                 }}
               />
@@ -159,12 +159,7 @@ export function RaceChart({
           </LineChart>
         </ResponsiveContainer>
       </div>
-      {summary !== null && (
-        <p data-testid="race-summary" className="text-sm text-text">
-          {speedupText(summary.a, summary.b, summary.target)}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-muted">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted">
         <span className="flex items-center gap-1">
           <span
             className="inline-block h-0.5 w-4"
@@ -178,7 +173,6 @@ export function RaceChart({
             style={{ backgroundColor: B_COLOUR }}
           />
           {bName}
-          {bLine === null && " (no feasible run)"}
         </span>
       </div>
     </div>

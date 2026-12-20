@@ -215,7 +215,7 @@ export function DetailMap({
           width={width}
           height={height}
           aria-label="Depth map"
-          className="block h-auto w-full rounded border border-panel"
+          className="block h-auto w-full rounded border border-rule"
         />
         {pins.map((pin) => (
           <div
@@ -238,7 +238,7 @@ export function DetailMap({
               onBlur={() =>
                 setHoveredPin((key) => (key === pin.key ? null : key))
               }
-              className={`flex h-4 w-4 items-center justify-center rounded-full border bg-bg/90 text-[9px] font-bold leading-none ${
+              className={`flex h-4 w-4 items-center justify-center rounded-full border bg-bg/90 text-caption font-bold leading-none ${
                 SEVERITY_PIN_CLASS[pin.severity] ?? "border-muted text-muted"
               }`}
             >
@@ -247,7 +247,7 @@ export function DetailMap({
             {hoveredPin === pin.key && (
               <div
                 role="tooltip"
-                className={`pointer-events-none absolute bottom-full z-10 mb-1 w-max max-w-[220px] rounded border border-panel bg-bg/95 px-2 py-1 text-[11px] text-text ${
+                className={`pointer-events-none absolute bottom-full z-10 mb-1 w-max max-w-[220px] rounded border border-rule bg-bg/95 px-2 py-1 text-caption text-text ${
                   pin.x / width > 0.75
                     ? "right-0"
                     : pin.x / width < 0.25
@@ -292,7 +292,7 @@ export function DetailMap({
         <div className="flex items-center gap-2 text-xs text-muted">
           <button
             type="button"
-            className="rounded border border-panel px-1.5 py-0.5 text-text"
+            className="rounded border border-rule px-1.5 py-0.5 text-text"
             onClick={() => {
               if (playing) {
                 setScrub(frameIndex);

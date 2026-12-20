@@ -78,10 +78,8 @@ export function createSessionStore(
           if (current.signal.aborted || g !== generation) {
             break;
           }
-          set((state) => ({
-            view: reduce(state.view, event),
-            info: event.type === "session.started" ? event.session : state.info,
-          }));
+          // The historical start event says "running" even on a completed recording.
+          set((state) => ({ view: reduce(state.view, event) }));
         }
         if (!current.signal.aborted && g === generation) {
           set({ load: "done" });

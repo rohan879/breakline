@@ -6,6 +6,7 @@ import {
 } from "../lib/reducer";
 import { bestRunOfRound, type WallRun, type WallSlot } from "../wall/layout";
 import { tileState } from "../wall/tileInfo";
+import { sameComparisonBrief } from "../session/chart";
 
 /** Recorded race pair (WEB §4.5): left session `a`, right session `b`. */
 export interface RacePair {
@@ -14,7 +15,12 @@ export interface RacePair {
 }
 
 /** Pair marker in a session title: `race:<pair>`. */
-const RACE_TITLE = /race:(\S+)/;
+const RACE_TITLE = /(?:^|\s)race:(\S+)/;
+
+/** Export markers route the story but aren't part of the public title. */
+export function displayTitle(session: SessionInfo): string {
+  return (session.title ?? "").replace(RACE_TITLE, "").trim();
+}
 
 function pairIdOf(session: SessionInfo): string | null {
   const match = RACE_TITLE.exec(session.title ?? "");
@@ -24,10 +30,13 @@ function pairIdOf(session: SessionInfo): string | null {
 /**
  * The recorded race pair in `index.json` (WEB §4.5): sessions whose title
  * contains `race:<pair>`. A pair is exactly two sessions with one `ultrafast`
- * arm, which becomes left `a`; the other is right `b`. With several pairs the
- * newest (by `created_utc`) wins.
+ * arm, which becomes left `a`. Story links use the first matching export
+ * token in lexical order, independent of recording and index order.
  */
-export function racePair(index: DataIndex): RacePair | null {
+export function racePair(
+  index: DataIndex,
+  order: "newest" | "story" = "newest",
+): RacePair | null {
   const groups = new Map<string, SessionInfo[]>();
   for (const session of index.sessions) {
     const id = pairIdOf(session);
@@ -42,7 +51,8 @@ export function racePair(index: DataIndex): RacePair | null {
     }
   }
   let best: { pair: RacePair; created: string } | null = null;
-  for (const group of groups.values()) {
+  for (const token of [...groups.keys()].sort()) {
+    const group = groups.get(token)!;
     if (group.length !== 2) {
       continue;
     }
@@ -52,6 +62,19 @@ export function racePair(index: DataIndex): RacePair | null {
     }
     const a = ultrafast[0]!;
     const b = group.find((session) => session !== a)!;
+    if (order === "story") {
+      if (
+        a.status !== "completed" || b.status !== "completed" ||
+        b.arm.arm_id !== "standard" ||
+        a.session_id === b.session_id || !sameComparisonBrief(a, b) ||
+        (a.brief.climate_uplift_pct ?? 0) !== (b.brief.climate_uplift_pct ?? 0) ||
+        (a.brief.max_new_flooded_properties ?? 0) !== (b.brief.max_new_flooded_properties ?? 0) ||
+        (a.brief.max_downstream_rise_m ?? 0.05) !== (b.brief.max_downstream_rise_m ?? 0.05)
+      ) {
+        continue;
+      }
+      return { a: a.session_id, b: b.session_id };
+    }
     const created =
       a.created_utc >= b.created_utc ? a.created_utc : b.created_utc;
     if (best === null || created > best.created) {
@@ -175,6 +198,9 @@ export function speedupText(
   if (aReached && bReached) {
     const aTxt = seconds(a.reachedT!);
     const bTxt = seconds(b.reachedT!);
+    if (a.reachedT === 0 || b.reachedT === 0 || a.reachedT === b.reachedT) {
+      return `reached at ${aTxt} vs ${bTxt}`;
+    }
     if (a.reachedT! <= b.reachedT!) {
       return `reached at ${aTxt} vs ${bTxt} → ${(b.reachedT! / a.reachedT!).toFixed(1)}× faster`;
     }
@@ -187,6 +213,22 @@ export function speedupText(
     return `not reached vs reached at ${seconds(b.reachedT!)}`;
   }
   return "not reached vs not reached";
+}
+
+/** The default target is reachable by every arm with a feasible screen. */
+export function finalResultLabel(
+  summary: RaceSummary | null,
+  nameA: string,
+  nameB: string,
+): string | null {
+  if (summary === null) return null;
+  const { a, b, target } = summary;
+  if (target !== null && (a.reachedT === null || b.reachedT === null)) {
+    const result = (time: number | null) =>
+      time === null ? "not reached (no feasible run)" : `reached at ${seconds(time)}`;
+    return `${nameA} ${result(a.reachedT)} · ${nameB} ${result(b.reachedT)}`;
+  }
+  return `${nameA} vs ${nameB} · ${speedupText(a, b, target)}`;
 }
 
 export type RaceSide = "a" | "b";

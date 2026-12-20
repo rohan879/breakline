@@ -37,7 +37,7 @@ export function MeasureTag({
   kind: "measured" | "estimated";
 }) {
   return (
-    <span className="rounded border border-panel px-1.5 py-0.5 text-[10px] tracking-wide text-muted uppercase">
+    <span className="rounded border border-rule px-1.5 py-0.5 text-caption tracking-wide text-muted uppercase">
       {kind}
     </span>
   );

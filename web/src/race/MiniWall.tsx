@@ -71,13 +71,13 @@ export function MiniWall({
   return (
     <div
       data-testid="race-mini-wall"
-      className="mx-auto grid aspect-square w-full max-w-80 grid-cols-2 grid-rows-2 gap-1"
+      className="mx-auto grid h-[clamp(13rem,27vh,20rem)] w-full max-w-96 [@media(min-height:980px)]:h-80 grid-cols-2 grid-rows-2 gap-1"
     >
       {slots.map((slot) =>
         slot.run === undefined ? (
           <div
             key={slot.index}
-            className="min-h-0 rounded border border-panel/40"
+            className="min-h-0 rounded border border-rule/60"
           />
         ) : (
           <Tile

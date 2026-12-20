@@ -208,9 +208,11 @@ export function normaliseSummary(
   if (!isRecord(raw)) {
     return null;
   }
-  const costCalibration = isRecord(raw.cost_calibration)
-    ? (raw.cost_calibration as CostCalibration)
-    : null;
+  const cost = raw.cost_calibration;
+  const costCalibration = isRecord(cost) && (
+    num(cost.computed_gbp) !== null || num(cost.reference_gbp) !== null ||
+    num(cost.factor) !== null || bool(cost.within) !== null
+  ) ? (cost as CostCalibration) : null;
   return {
     generated_utc: str(raw.generated_utc),
     git_sha: str(raw.git_sha),
@@ -228,6 +230,41 @@ export function normaliseSummary(
     user_value: records(raw.user_value).map(normaliseUserValue),
     claims: records(raw.claims).map(normaliseClaim),
   };
+}
+
+/** A report can contain metadata and empty rows before benchmarks finish. */
+export function evidenceResults(
+  summary: NormalisedEvidenceSummary | null,
+): NormalisedEvidenceSummary | null {
+  if (!summary) return null;
+  const hasNumber = (row: object) =>
+    Object.values(row).some((value) => typeof value === "number");
+  const results = {
+    ...summary,
+    validation: summary.validation.filter((row) => row.image || hasNumber(row)),
+    engine: summary.engine.filter((row) => row.median_s !== null || row.p95_s !== null),
+    ai_contribution: summary.ai_contribution.filter((row) =>
+      row.session_id || row.simulations !== null || hasNumber(row.best_at) ||
+      row.verified_best !== null || row.valid_rate !== null || row.repair_rate !== null ||
+      row.usd !== null,
+    ),
+    // A recorded arm with a null time is a censored result.
+    speed: summary.speed.filter((row) => row.arm && row.brief_id),
+    llm_micro: summary.llm_micro.filter(hasNumber),
+    robustness: summary.robustness.filter((row) =>
+      hasNumber(row) || row.schemes.some(hasNumber),
+    ),
+    verification: summary.verification.filter((row) => row.ok !== null || hasNumber(row)),
+    hydraulic_checks: summary.hydraulic_checks.filter((row) => row.value != null),
+    user_value: summary.user_value.filter(hasNumber),
+    claims: summary.claims.filter((row) => row.id !== ""),
+  };
+  const { claims, cost_calibration, ...sections } = results;
+  const available =
+    Object.values(sections).some((rows) => Array.isArray(rows) && rows.length > 0) ||
+    cost_calibration !== null ||
+    claims.some((claim) => claimStatus(claim, false) !== "pending");
+  return available ? results : null;
 }
 
 export function sourceUrl(gitSha: string, path: string): string {

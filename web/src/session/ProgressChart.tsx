@@ -9,6 +9,9 @@ import {
   YAxis,
 } from "recharts";
 
+import { Panel } from "../app/Panel";
+import { methodLabel } from "../app/landing";
+import type { DataIndex } from "../contracts";
 import type { DataSource } from "../datasource";
 import type { SessionView } from "../lib/reducer";
 import {
@@ -38,6 +41,7 @@ const COMPARISON_COLOURS = [
 export interface ProgressChartProps {
   view: SessionView;
   source: DataSource;
+  index: DataIndex | null;
 }
 
 /**
@@ -46,7 +50,7 @@ export interface ProgressChartProps {
  * Other sessions in `index.json` with the same site, event, budget and
  * priority areas are drawn as dashed best-so-far lines labelled by arm.
  */
-export function ProgressChart({ view, source }: ProgressChartProps) {
+export function ProgressChart({ view, source, index }: ProgressChartProps) {
   const [x, setX] = useState<ChartX>("t");
   const markers = roundMarkers(view);
   const mainPoints = chartPoints(view.best);
@@ -56,14 +60,13 @@ export function ProgressChart({ view, source }: ProgressChartProps) {
   const [comparisons, setComparisons] = useState<ComparisonLine[]>([]);
 
   useEffect(() => {
-    if (info === undefined) {
+    if (!index || info === undefined) {
       return;
     }
     const controller = new AbortController();
     let cancelled = false;
     const load = async () => {
       try {
-        const index = await source.index();
         const lines = await loadComparisonLines(source, index, info, {
           signal: controller.signal,
         });
@@ -79,7 +82,7 @@ export function ProgressChart({ view, source }: ProgressChartProps) {
       cancelled = true;
       controller.abort();
     };
-  }, [source, info]);
+  }, [source, info, index]);
 
   const rows = mergeChartData(mainPoints, mainEnd, comparisons, x);
   const hasData = chartHasData(mainPoints, comparisons);
@@ -118,39 +121,46 @@ export function ProgressChart({ view, source }: ProgressChartProps) {
   const colourOf = (index: number): string =>
     COMPARISON_COLOURS[index % COMPARISON_COLOURS.length]!;
 
-  return (
-    <div className="flex h-full flex-col gap-2">
-      <div className="flex items-center gap-1 text-xs">
-        <button
-          type="button"
-          aria-pressed={x === "t"}
-          className={`rounded border px-1.5 py-0.5 ${
-            x === "t"
-              ? "border-ultrafast text-text"
-              : "border-panel text-muted"
-          }`}
-          onClick={() => setX("t")}
-        >
-          vs seconds
-        </button>
-        <button
-          type="button"
-          aria-pressed={x === "sims"}
-          className={`rounded border px-1.5 py-0.5 ${
-            x === "sims"
-              ? "border-ultrafast text-text"
-              : "border-panel text-muted"
-          }`}
-          onClick={() => setX("sims")}
-        >
-          vs simulations
-        </button>
-      </div>
+  const controls = (
+    <div className="flex items-center gap-1 text-xs">
+      <button
+        type="button"
+        aria-pressed={x === "t"}
+        className={`rounded border px-1.5 py-0.5 ${
+          x === "t"
+            ? "border-ultrafast text-text"
+            : "border-control text-muted"
+        }`}
+        onClick={() => setX("t")}
+      >
+        vs seconds
+      </button>
+      <button
+        type="button"
+        aria-pressed={x === "sims"}
+        className={`rounded border px-1.5 py-0.5 ${
+          x === "sims"
+            ? "border-ultrafast text-text"
+            : "border-control text-muted"
+        }`}
+        onClick={() => setX("sims")}
+      >
+        vs simulations
+      </button>
+      {mainPoints.length === 0 && info && (
+        <p className="ml-3 text-ui font-semibold">
+          {methodLabel(info.arm.arm_id)} · {view.status === "completed" || view.status === "cancelled"
+            ? "no feasible run"
+            : "No feasible scheme yet"}
+        </p>
+      )}
+    </div>
+  );
 
-      {!hasData ? (
-        <p className="text-xs text-muted">No feasible scheme yet</p>
-      ) : (
-        <div className="h-32 w-full text-xs">
+  return (
+    <Panel label="Progress chart" actions={controls}>
+      {hasData && (
+        <div className="h-28 w-full text-caption [@media(min-height:900px)]:h-32">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart
               data={rows}
@@ -161,8 +171,8 @@ export function ProgressChart({ view, source }: ProgressChartProps) {
                 type="number"
                 domain={[0, "dataMax"]}
                 allowDecimals={x === "t"}
-                stroke="#8b949e"
-                tick={{ fill: "#8b949e", fontSize: 10 }}
+                stroke="var(--color-muted)"
+                tick={{ fill: "var(--color-muted)", fontSize: 12 }}
                 tickFormatter={(value: number) =>
                   x === "t"
                     ? String(Number(value.toFixed(2)))
@@ -172,21 +182,21 @@ export function ProgressChart({ view, source }: ProgressChartProps) {
                   value: chartXLabel(x),
                   position: "insideBottom",
                   offset: -10,
-                  fill: "#8b949e",
-                  fontSize: 10,
+                  fill: "var(--color-muted)",
+                  fontSize: 12,
                 }}
               />
               <YAxis
-                stroke="#8b949e"
-                tick={{ fill: "#8b949e", fontSize: 10 }}
+                stroke="var(--color-muted)"
+                tick={{ fill: "var(--color-muted)", fontSize: 12 }}
                 tickFormatter={(value: number) => value.toFixed(2)}
                 width={44}
               />
               <Tooltip
                 contentStyle={{
-                  background: "#161b22",
-                  border: "1px solid #30363d",
-                  fontSize: 11,
+                  background: "var(--color-raised)",
+                  border: "1px solid var(--color-control)",
+                  fontSize: 12,
                 }}
                 labelFormatter={(value) =>
                   x === "t" ? `${Number(value).toFixed(2)} s` : `${value} sims`
@@ -201,12 +211,12 @@ export function ProgressChart({ view, source }: ProgressChartProps) {
                   key={marker.round}
                   x={marker[x]}
                   ifOverflow="extendDomain"
-                  stroke="#8b949e"
+                  stroke="var(--color-muted)"
                   strokeDasharray="3 3"
                   label={{
                     value: `R${marker.round}`,
-                    fill: "#8b949e",
-                    fontSize: 9,
+                    fill: "var(--color-muted)",
+                    fontSize: 12,
                     position: "top",
                   }}
                 />
@@ -243,11 +253,13 @@ export function ProgressChart({ view, source }: ProgressChartProps) {
         </div>
       )}
       {hasData && comparisons.length > 0 && (
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted">
-          <span className="flex items-center gap-1">
-            <span className="inline-block h-0.5 w-4 bg-ultrafast" />
-            Best score
-          </span>
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted">
+          {mainPoints.length > 0 && (
+            <span className="flex items-center gap-1">
+              <span className="inline-block h-0.5 w-4 bg-ultrafast" />
+              Best score
+            </span>
+          )}
           {comparisons.map((line, index) => (
             <span
               key={line.sessionId}
@@ -263,6 +275,6 @@ export function ProgressChart({ view, source }: ProgressChartProps) {
           ))}
         </div>
       )}
-    </div>
+    </Panel>
   );
 }

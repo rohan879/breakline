@@ -18,8 +18,8 @@ import type {
   SpeedArmStats,
 } from "./model";
 
-const AXIS = { fill: "#8b949e", fontSize: 11 };
-const GRID = "#161b22";
+const AXIS = { fill: "var(--color-muted)", fontSize: 12 };
+const GRID = "var(--color-rule)";
 
 interface ScoreDatum {
   arm: string;
@@ -52,8 +52,8 @@ export function ArmScoreChart({ stats }: { stats: ArmScoreStats[] }) {
           <XAxis dataKey="arm" tick={AXIS} />
           <YAxis tick={AXIS} domain={["auto", "auto"]} />
           <Tooltip
-            contentStyle={{ background: "#161b22", border: "1px solid #30363d" }}
-            labelStyle={{ color: "#e6edf3" }}
+            contentStyle={{ background: "var(--color-raised)", border: "1px solid var(--color-control)" }}
+            labelStyle={{ color: "var(--color-text)" }}
             formatter={(value, name) => [
               typeof value === "number" ? fmt(value) : "none",
               name === "screening"
@@ -62,7 +62,7 @@ export function ArmScoreChart({ stats }: { stats: ArmScoreStats[] }) {
             ]}
           />
           <Legend
-            wrapperStyle={{ fontSize: 12, color: "#8b949e" }}
+            wrapperStyle={{ fontSize: 12, color: "var(--color-muted)" }}
             formatter={(value) =>
               value === "screening"
                 ? "screening best@128 (median, min–max)"
@@ -70,10 +70,10 @@ export function ArmScoreChart({ stats }: { stats: ArmScoreStats[] }) {
             }
           />
           <Bar dataKey="screening" fill="#a371f7" isAnimationActive={false}>
-            <ErrorBar dataKey="screeningErr" width={4} stroke="#e6edf3" />
+            <ErrorBar dataKey="screeningErr" width={4} stroke="var(--color-text)" />
           </Bar>
           <Bar dataKey="verified" fill="#3fb950" isAnimationActive={false}>
-            <ErrorBar dataKey="verifiedErr" width={4} stroke="#e6edf3" />
+            <ErrorBar dataKey="verifiedErr" width={4} stroke="var(--color-text)" />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -118,10 +118,10 @@ export function SpeedChart({
             <YAxis tick={AXIS} unit=" s" />
             <Tooltip
               contentStyle={{
-                background: "#161b22",
-                border: "1px solid #30363d",
+                background: "var(--color-raised)",
+                border: "1px solid var(--color-control)",
               }}
-              labelStyle={{ color: "#e6edf3" }}
+              labelStyle={{ color: "var(--color-text)" }}
               formatter={(value, name) => [
                 typeof value === "number" ? fmtSeconds(value) : "not reached",
                 name === "seconds"
@@ -133,7 +133,7 @@ export function SpeedChart({
               dataKey="seconds"
               fill="#a371f7"
               isAnimationActive={false}
-              label={{ fill: "#8b949e", fontSize: 10, position: "top" }}
+              label={{ fill: "var(--color-muted)", fontSize: 12, position: "top" }}
             />
           </BarChart>
         </ResponsiveContainer>
@@ -167,8 +167,8 @@ export function CostChart({ stats }: { stats: CostArmStats[] }) {
           <XAxis dataKey="arm" tick={AXIS} />
           <YAxis tick={AXIS} />
           <Tooltip
-            contentStyle={{ background: "#161b22", border: "1px solid #30363d" }}
-            labelStyle={{ color: "#e6edf3" }}
+            contentStyle={{ background: "var(--color-raised)", border: "1px solid var(--color-control)" }}
+            labelStyle={{ color: "var(--color-text)" }}
             labelFormatter={(label) => `arm ${String(label)}`}
             formatter={(value) => [
               typeof value === "number" ? fmtUsd(value) : "—",

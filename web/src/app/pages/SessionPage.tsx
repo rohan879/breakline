@@ -1,27 +1,25 @@
-import { useEffect, useMemo, useRef } from "react";
-import { useParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { useStore } from "zustand";
 
+import type { DataIndex } from "../../contracts";
 import { dataSource } from "../../datasource";
 import { Detail } from "../../detail/Detail";
+import { referenceIdFor } from "../../hero3d/runs";
 import { formatGbpCompact } from "../../lib/format";
+import { racePair, racePath } from "../../race/model";
 import { ProgressChart } from "../../session/ProgressChart";
 import { TimingBars } from "../../session/TimingBars";
 import {
   displayedRound,
   latestRound,
   selectedRunId,
+  simulationCounts,
 } from "../../session/selection";
 import { SPEEDS, createSessionStore, formatSpeed } from "../../session/store";
 import { Wall } from "../../wall/Wall";
+import { methodLabel, validationLabel } from "../landing";
 import { Panel } from "../Panel";
-
-function armLabel(armId: string | undefined): string {
-  if (armId === undefined) {
-    return "ARM";
-  }
-  return armId === "ultrafast" ? "ULTRA-FAST" : armId.toUpperCase();
-}
 
 export function SessionPage() {
   const { sessionId = "" } = useParams();
@@ -34,6 +32,17 @@ export function SessionPage() {
     void store.getState().start();
     return () => store.getState().stop();
   }, [store]);
+
+  const [index, setIndex] = useState<DataIndex | null>(null);
+  useEffect(() => {
+    let active = true;
+    dataSource.index().then(
+      (data) => { if (active) setIndex(data); },
+      () => { /* The session remains usable without optional index metadata. */ },
+    );
+    return () => { active = false; };
+  }, []);
+  const pair = useMemo(() => index && racePair(index, "story"), [index]);
 
   const speed = useStore(store, (state) => state.speed);
   const info = useStore(store, (state) => state.info);
@@ -67,6 +76,9 @@ export function SessionPage() {
   const siteId = info?.site_id;
   const brief = info?.brief;
   const armId = info?.arm.arm_id;
+  const site = index?.sites.find((entry) => entry.site_id === siteId);
+  const { feasible, simulated } = simulationCounts(view);
+  const lifecycle = error ? "unavailable" : view.status === "idle" ? "loading" : view.status;
   const isReplay = dataSource.mode === "replay";
 
   // An explicit Detail selection belongs to the round it was made in; clear
@@ -84,30 +96,46 @@ export function SessionPage() {
 
   return (
     <div className="flex h-full min-w-[1280px] flex-col overflow-hidden">
-      <header className="flex h-12 items-center gap-4 border-b border-panel px-6 text-sm">
-        <h1 className="font-semibold">Breakline</h1>
-        <span className="text-muted" aria-label="Site">
-          {manifest?.name ?? siteId ?? "Site"}
-        </span>
-        <span className="text-muted" aria-label="Event">
-          {brief?.event_id ?? "Event"}
-        </span>
-        <span
-          className={`rounded border px-2 text-xs ${
-            armId === "ultrafast"
-              ? "border-ultrafast text-ultrafast"
-              : "border-panel text-muted"
-          }`}
-        >
-          {armLabel(armId)}
-        </span>
-        <span className="rounded border border-panel px-2 text-xs text-muted">
-          {isReplay ? "REPLAY" : "LIVE"}
-        </span>
-        <div className="ml-auto flex items-center gap-1 text-xs text-muted">
+      <header className="flex shrink-0 items-center gap-5 border-b border-rule px-5 py-2 text-ui">
+        <div>
+          <div className="flex items-center gap-3">
+            <Link to="/" className="text-body font-bold text-action">Breakline</Link>
+            <h1 className="text-title font-bold">
+              {manifest?.name ?? siteId ?? "Site"}{" "}
+              <span className={armId === "ultrafast" ? "text-ultrafast" : ""}>
+                {armId && methodLabel(armId)}
+              </span>
+            </h1>
+            {pair && (sessionId === pair.a || sessionId === pair.b) && (
+              <Link to={racePath(pair)} className="text-ui font-semibold text-action hover:underline">
+                Race models →
+              </Link>
+            )}
+          </div>
+          <div className="mt-1 flex items-center gap-3 text-caption text-muted">
+            <span>{brief?.event_id}</span>
+            <span className={`rounded border px-1.5 ${site?.validated === false ? "border-flooded text-flooded" : "border-control"}`}>
+              {site ? validationLabel(site) : "Validation unknown"}
+            </span>
+            <span className="capitalize">{lifecycle}</span>
+          </div>
+        </div>
+        {info && !error && (
+          <div className="border-l border-rule pl-5 tabular-nums">
+            <p className="text-title font-bold tracking-tight [@media(min-height:900px)]:text-outcome">
+              {feasible} feasible / {simulated} simulated
+            </p>
+            <p className="text-muted">
+              {run?.simulated && run.metrics
+                ? `Selected · ${run.metrics.properties_protected} protected${run.metrics.feasible ? "" : " · infeasible"}`
+                : "Selected · protection unavailable"}
+            </p>
+          </div>
+        )}
+        <div className="ml-auto flex items-center gap-1 text-ui text-muted">
           {isReplay ? (
             <>
-              <span>Speed</span>
+              <span>Replay speed</span>
               {SPEEDS.map((option) => (
                 <button
                   key={String(option)}
@@ -116,7 +144,7 @@ export function SessionPage() {
                   className={`rounded border px-1.5 py-0.5 ${
                     speed === option
                       ? "border-text text-text"
-                      : "border-panel text-muted"
+                      : "border-control text-muted"
                   }`}
                   onClick={() => setSpeed(option)}
                 >
@@ -124,20 +152,15 @@ export function SessionPage() {
                 </button>
               ))}
             </>
-          ) : (
-            <>
-              <span>live</span>
-              {view.status === "running" && (
-                <button
-                  type="button"
-                  className="ml-2 rounded border border-panel px-2 py-0.5 text-text disabled:opacity-50"
-                  disabled={cancelRequested}
-                  onClick={() => void cancel()}
-                >
-                  {cancelRequested ? "Cancelling…" : "Cancel"}
-                </button>
-              )}
-            </>
+          ) : info?.status === "running" && view.status === "running" && (
+            <button
+              type="button"
+              className="ml-2 rounded border border-control px-2 py-0.5 text-text disabled:opacity-50"
+              disabled={cancelRequested}
+              onClick={() => void cancel()}
+            >
+              {cancelRequested ? "Cancelling…" : "Cancel"}
+            </button>
           )}
         </div>
       </header>
@@ -219,10 +242,7 @@ export function SessionPage() {
                 ? view.runs[`v-${runId}`]
                 : undefined
             }
-            baselineRunId={
-              view.baselineRunId ??
-              (view.runs["b-nothing"] !== undefined ? "b-nothing" : undefined)
-            }
+            baseline={run && view.runs[referenceIdFor(run.window)]}
             call={runCall}
             source={dataSource}
             sessionId={info?.session_id ?? sessionId}
@@ -232,9 +252,7 @@ export function SessionPage() {
         </Panel>
 
         <div className="col-span-3 grid grid-cols-[minmax(0,1fr)_320px] gap-2">
-          <Panel label="Progress chart">
-            <ProgressChart view={view} source={dataSource} />
-          </Panel>
+          <ProgressChart key={sessionId} view={view} index={index} source={dataSource} />
           <Panel label="Round timing">
             <TimingBars view={view} />
           </Panel>

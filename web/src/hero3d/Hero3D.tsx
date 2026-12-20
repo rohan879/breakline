@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 
+import { attributionLines } from "../app/attribution";
+import { methodLabel } from "../app/landing";
 import { DISCLAIMER } from "../content/disclaimer";
 import { dataSource as defaultSource, type DataSource } from "../datasource";
 import { loadHeroData, type HeroData, type HeroRun } from "./data";
@@ -124,6 +126,12 @@ export function Hero3D({
 
   const data = load.kind === "ready" ? load.data : null;
   const showUi = !capture;
+  const stopOrbit = () => scene.current?.stopAutoOrbit();
+  const method = data && methodLabel(
+    (data.compare ?? data.primary).record.scheme.origin.kind === "random"
+      ? "random"
+      : data.info.arm.arm_id,
+  );
   const statusLogged =
     data !== null &&
     (data.compare ?? data.primary).record.flooded_buildings != null;
@@ -133,6 +141,9 @@ export function Hero3D({
   return (
     <div
       className="relative h-full w-full overflow-hidden bg-bg text-text"
+      onPointerDownCapture={stopOrbit}
+      onKeyDownCapture={stopOrbit}
+      onWheelCapture={stopOrbit}
       data-capture-state={capture ? captureState : undefined}
       data-fps={status?.fps?.toFixed(1)}
     >
@@ -178,7 +189,16 @@ export function Hero3D({
         <>
           <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-4 p-4">
             <div className="rounded bg-bg/70 px-3 py-2">
-              <h1 className="text-sm font-semibold">
+              <div className="mb-1 flex items-center gap-3 text-ui">
+                <a
+                  className="pointer-events-auto font-semibold text-action hover:underline"
+                  href={`#/s/${encodeURIComponent(sessionId)}`}
+                >
+                  View search →
+                </a>
+                <span>{method}</span>
+              </div>
+              <h1 className="text-section font-semibold">
                 {data.manifest.name} · {data.event.label}
               </h1>
               {data.compare === null && (
@@ -212,18 +232,23 @@ export function Hero3D({
           </header>
 
           {data.compare !== null && (
-            <div className="pointer-events-none absolute inset-x-0 top-24 flex justify-between px-4 text-xs">
+            <div className="pointer-events-none absolute inset-x-0 top-36 flex justify-between px-4 text-ui">
               <span className="rounded bg-bg/70 px-2 py-1">{runLabel(data.primary)}</span>
               <span className="rounded bg-bg/70 px-2 py-1">{runLabel(data.compare)}</span>
             </div>
           )}
 
           <footer className="absolute inset-x-0 bottom-0 space-y-2 p-4">
+            {statusLogged && (
+              <p className="w-fit rounded bg-bg/85 px-3 py-1 text-ui">
+                Building colours show outcomes over the whole window. Water shows the selected time.
+              </p>
+            )}
             {status !== null && (
               <div className="flex items-center gap-3 rounded bg-bg/70 px-3 py-2">
                 <button
                   type="button"
-                  className="w-16 rounded border border-muted px-2 py-1 text-xs"
+                  className="w-16 rounded border border-control px-2 py-1 text-ui"
                   onClick={() =>
                     status.playing ? scene.current?.pause() : scene.current?.play()
                   }
@@ -233,7 +258,7 @@ export function Hero3D({
                 <input
                   type="range"
                   aria-label="Time"
-                  className="flex-1"
+                  className="flex-1 accent-action"
                   min={status.start}
                   max={status.end}
                   step={60}
@@ -260,6 +285,9 @@ export function Hero3D({
               </ul>
               <p className="max-w-3xl rounded bg-bg/70 px-3 py-1">{DISCLAIMER}</p>
             </div>
+            <p className="w-fit rounded bg-bg/85 px-3 py-1 text-caption text-muted">
+              Attribution: {attributionLines([data.manifest]).join(" · ") || "—"}
+            </p>
           </footer>
         </>
       )}

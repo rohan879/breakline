@@ -32,7 +32,7 @@ export function NewSessionPage() {
 
   return (
     <div className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold">New session</h1>
+      <h1 className="text-title font-bold">New session</h1>
       <p className="mt-1 text-sm text-muted">Site: {siteId}</p>
       {isReplay ? (
         <p className="mt-4 text-sm">Live mode needs the API — see README</p>

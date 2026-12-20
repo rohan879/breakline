@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 
+import { isBaselineRun } from "../hero3d/runs";
 import { formatTileFooter } from "../lib/format";
 import {
   basemapCropRect,
@@ -281,17 +282,17 @@ export function Tile({
 
   const borderClass =
     slot.state === "pending"
-      ? "border-panel"
+      ? "border-rule"
       : slot.state === "not_simulated"
-        ? "border-panel opacity-70"
+        ? "border-rule"
         : slot.state === "infeasible"
           ? "border-flooded"
           : slot.isBestOfRound
             ? "border-protected"
-            : "border-panel";
+            : "border-rule";
 
   const cardClass = [
-    "flex h-full min-h-0 w-full flex-col overflow-hidden rounded border bg-panel/60 text-left transition-colors",
+    "flex h-full min-h-0 w-full flex-col overflow-hidden rounded border bg-bg/40 text-left font-normal transition-colors",
     borderClass,
     selected ? "ring-1 ring-text/60" : "",
   ]
@@ -300,11 +301,14 @@ export function Tile({
 
   const content = (
     <>
-      <div className="flex items-center justify-between gap-1 px-1.5 pt-1 text-[10px] leading-tight">
-        <span className="truncate font-medium text-text/90">{headerName}</span>
+      <div className="flex items-center justify-between gap-1 px-1.5 pt-1 text-caption">
+        <span className="truncate font-semibold text-text/90">{headerName}</span>
         <span className="flex shrink-0 items-center gap-1">
+          {slot.state === "feasible" && run && !isBaselineRun(run.run_id) && (
+            <span className="font-semibold text-protected">✓ Feasible</span>
+          )}
           {badge !== null && (
-            <span className="rounded border border-panel px-1 text-[9px] text-muted">
+            <span className="rounded border border-rule px-1 text-caption text-muted">
               {badge}
             </span>
           )}
@@ -321,17 +325,17 @@ export function Tile({
       </div>
 
       {slot.state === "pending" && (
-        <div className="shimmer flex min-h-0 flex-1 items-center justify-center bg-panel/40 text-[10px] text-muted">
+        <div className="shimmer flex min-h-0 flex-1 items-center justify-center bg-panel/40 text-caption text-muted">
           simulating
         </div>
       )}
 
       {slot.state === "not_simulated" && (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 overflow-hidden px-1 py-1 text-center">
+        <div className="flex min-h-0 flex-1 items-center justify-center gap-1 overflow-hidden px-1 text-center">
           <span aria-hidden="true" className="text-base leading-none text-muted">
             ✕
           </span>
-          <span className="line-clamp-2 text-[10px] leading-tight text-muted">
+          <span className="line-clamp-2 text-caption text-muted" title={message}>
             {message}
           </span>
         </div>
@@ -350,24 +354,24 @@ export function Tile({
           {framesFailed && bitmaps === null && (
             <div
               role="status"
-              className="pointer-events-none absolute inset-x-0 top-0 bg-bg/85 px-1.5 py-0.5 text-[10px] leading-tight text-flooded"
+              className="pointer-events-none absolute inset-x-0 top-0 bg-bg/85 px-1.5 py-0.5 text-caption text-flooded"
             >
               Flood frames failed to load
             </div>
           )}
           {slot.state === "infeasible" && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1 bg-bg/85 px-1.5 py-1 text-[10px] leading-tight text-muted">
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1 bg-bg/85 px-1.5 py-0.5 text-caption text-muted">
               <span aria-hidden="true" className="shrink-0 text-flooded">
                 ✕
               </span>
-              <span className="truncate">{message}</span>
+              <span className="truncate" title={message}>{message}</span>
             </div>
           )}
         </div>
       )}
 
       {run?.metrics && (
-        <div className="truncate px-1.5 pt-0.5 pb-1 text-[10px] tabular-nums text-muted">
+        <div className="truncate px-1.5 py-0.5 text-caption tabular-nums text-text">
           {formatTileFooter(run.metrics)}
         </div>
       )}

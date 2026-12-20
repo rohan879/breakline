@@ -26,7 +26,7 @@ export function Footer() {
   }, [pathname, search]);
 
   return (
-    <footer className="border-t border-panel px-6 py-3 text-xs text-muted">
+    <footer className="border-t border-rule px-6 py-2 text-caption text-muted">
       <p>{DISCLAIMER}</p>
       <p aria-label="Attribution" className="mt-1">
         {lines.length === 0

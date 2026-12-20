@@ -82,10 +82,16 @@ function sameAreas(a: readonly string[], b: readonly string[]): boolean {
   return sortedA.every((value, index) => value === sortedB[index]);
 }
 
-/**
- * Other sessions in `index.json` comparable to `current` (WEB §4.3): same
- * site, event, budget and priority areas, finished (completed or cancelled).
- */
+export function sameComparisonBrief(a: SessionInfo, b: SessionInfo): boolean {
+  return (
+    a.site_id === b.site_id &&
+    a.brief.event_id === b.brief.event_id &&
+    a.brief.budget_gbp === b.brief.budget_gbp &&
+    sameAreas(a.brief.priority_areas ?? [], b.brief.priority_areas ?? [])
+  );
+}
+
+/** Other finished sessions comparable to `current` (WEB §4.3). */
 export function matchingSessions(
   index: DataIndex,
   current: SessionInfo,
@@ -97,19 +103,7 @@ export function matchingSessions(
     if (session.status !== "completed" && session.status !== "cancelled") {
       return false;
     }
-    if (session.site_id !== current.site_id) {
-      return false;
-    }
-    if (session.brief.event_id !== current.brief.event_id) {
-      return false;
-    }
-    if (session.brief.budget_gbp !== current.brief.budget_gbp) {
-      return false;
-    }
-    return sameAreas(
-      session.brief.priority_areas ?? [],
-      current.brief.priority_areas ?? [],
-    );
+    return sameComparisonBrief(session, current);
   });
 }
 

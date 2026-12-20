@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import type { LlmCall, RunRecord, SiteManifest } from "../contracts";
 import type { DataSource } from "../datasource";
+import { canCompareIn3D } from "../hero3d/runs";
 import type { DecodedFrames } from "../lib/blf";
 import type { WallRun } from "../wall/layout";
 import { loadBasemap } from "../wall/assets";
@@ -9,7 +10,7 @@ import { DetailMap } from "./DetailMap";
 import { runGeoJson, runJson, toRunRecord } from "./export";
 import { fullWindowRows, metricRows, sortDiagnostics } from "./metrics";
 import { loadOutline, type OutlineRing } from "./outline";
-import { originLine } from "./rationale";
+import { displayRationale, originLine } from "./rationale";
 
 const SEVERITY_CLASS: Record<string, string> = {
   critical: "text-flooded",
@@ -22,7 +23,7 @@ export interface DetailProps {
   /** The verified full-window run `v-<run_id>`, when the session has one. */
   verifiedRun?: RunRecord;
   /** The session's do-nothing run, for the difference map. */
-  baselineRunId?: string;
+  baseline?: RunRecord;
   /** The round's LLM call for this scheme's strategist, for the origin line. */
   call?: LlmCall | null;
   source: DataSource;
@@ -50,7 +51,7 @@ function downloadText(filename: string, text: string, type: string): void {
 interface RunDetailProps {
   run: WallRun;
   verifiedRun?: RunRecord;
-  baselineRunId?: string;
+  baseline?: RunRecord;
   call?: LlmCall | null;
   source: DataSource;
   sessionId: string | undefined;
@@ -67,7 +68,7 @@ interface RunDetailProps {
 function RunDetail({
   run,
   verifiedRun,
-  baselineRunId,
+  baseline: reference,
   call,
   source,
   sessionId,
@@ -76,6 +77,7 @@ function RunDetail({
   basemap,
 }: RunDetailProps) {
   const runId = run.run_id;
+  const baselineRunId = reference?.run_id;
   const wantsFrames = run.simulated && run.frames_file !== null;
 
   const [showDifference, setShowDifference] = useState(false);
@@ -197,7 +199,7 @@ function RunDetail({
   const metrics = run.metrics;
   const windowLabel = run.window === "full" ? "full window" : "screen";
   const fullMetrics = verifiedRun?.metrics ?? null;
-  const rationale = run.scheme.rationale ?? "";
+  const rationale = displayRationale(run.scheme.rationale);
 
   const onExport = () => {
     const record = toRunRecord(run);
@@ -211,26 +213,34 @@ function RunDetail({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-col gap-2">
         <div>
-          <div className="font-medium text-text">{run.scheme.label}</div>
+          <div className="font-semibold text-text">{run.scheme.label}</div>
           <div className="text-xs text-muted">
             {run.run_id} · {windowLabel}
             {run.round !== null ? ` · round ${run.round}` : ""}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          {canCompareIn3D(run, reference) && sessionId !== undefined && (
+            <a
+              href={`#/hero/${encodeURIComponent(sessionId)}?compare=${encodeURIComponent(runId)}`}
+              className="rounded border border-action px-2 py-1 text-caption font-semibold text-action"
+            >
+              Compare in 3D
+            </a>
+          )}
           {wantsFrames && sessionId !== undefined && (
             <a
               href={`#/hero/${encodeURIComponent(sessionId)}?run=${encodeURIComponent(runId)}`}
-              className="rounded border border-panel px-2 py-0.5 text-xs text-text"
+              className="rounded border border-control px-2 py-1 text-xs text-text"
             >
               Open in 3D
             </a>
           )}
           <button
             type="button"
-            className="rounded border border-panel px-2 py-0.5 text-xs text-text"
+            className="rounded border border-control px-2 py-1 text-xs text-text"
             onClick={onExport}
           >
             Export
@@ -246,7 +256,7 @@ function RunDetail({
           className={`rounded border px-1.5 py-0.5 disabled:opacity-40 ${
             showDifference
               ? "border-text text-text"
-              : "border-panel text-muted"
+              : "border-control text-muted"
           }`}
           onClick={() => setShowDifference((value) => !value)}
         >
@@ -259,7 +269,7 @@ function RunDetail({
             className={`rounded border px-1.5 py-0.5 ${
               showOutline
                 ? "border-text text-text"
-                : "border-panel text-muted"
+                : "border-control text-muted"
             }`}
             onClick={() => setShowOutline((value) => !value)}
           >
@@ -289,27 +299,24 @@ function RunDetail({
         />
       )}
 
-      {rationale !== "" && (
-        <div>
-          <h3 className="text-xs font-medium tracking-wide text-muted uppercase">
-            Rationale
-          </h3>
-          <blockquote className="mt-1 border-l-2 border-panel pl-2 text-xs text-text italic">
-            “{rationale}”
-          </blockquote>
-          <div className="mt-1 text-xs text-muted">
-            {originLine(run.scheme, call)}
-          </div>
-        </div>
-      )}
-      {rationale === "" && (
-        <div className="text-xs text-muted">
+      <div>
+        {rationale !== null ? (
+          <>
+            <h3 className="text-caption font-semibold text-muted">Rationale</h3>
+            <blockquote className="mt-1 border-l-2 border-rule pl-2 text-ui italic">
+              “{rationale}”
+            </blockquote>
+          </>
+        ) : run.scheme.origin.kind === "ai" && (
+          <p className="text-ui">Rationale unavailable</p>
+        )}
+        <div className="mt-1 text-caption text-muted">
           {originLine(run.scheme, call)}
         </div>
-      )}
+      </div>
 
       <div>
-        <h3 className="text-xs font-medium tracking-wide text-muted uppercase">
+        <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
           Metrics
         </h3>
         {metrics === null ? (
@@ -320,7 +327,7 @@ function RunDetail({
           <table className="mt-1 w-full text-xs">
             <tbody>
               {metricRows(metrics).map((row) => (
-                <tr key={row.key} className="border-b border-panel/60">
+                <tr key={row.key} className="border-b border-rule/60">
                   <th
                     scope="row"
                     className="py-0.5 pr-2 text-left font-normal text-muted"
@@ -339,7 +346,7 @@ function RunDetail({
 
       {metrics !== null && fullMetrics !== null && verifiedRun !== undefined && (
         <div>
-          <h3 className="text-xs font-medium tracking-wide text-muted uppercase">
+          <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
             Full window ({verifiedRun.run_id})
           </h3>
           <table className="mt-1 w-full text-xs">
@@ -356,7 +363,7 @@ function RunDetail({
             </thead>
             <tbody>
               {fullWindowRows(metrics, fullMetrics).map((row) => (
-                <tr key={row.key} className="border-b border-panel/60">
+                <tr key={row.key} className="border-b border-rule/60">
                   <th
                     scope="row"
                     className="py-0.5 pr-2 text-left font-normal text-muted"
@@ -377,7 +384,7 @@ function RunDetail({
       )}
 
       <div>
-        <h3 className="text-xs font-medium tracking-wide text-muted uppercase">
+        <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
           Diagnostics
         </h3>
         {diagnostics.length === 0 ? (
@@ -387,10 +394,10 @@ function RunDetail({
             {diagnostics.map((diagnostic, index) => (
               <li
                 key={`${diagnostic.code}-${index}`}
-                className="rounded border border-panel/60 px-2 py-1"
+                className="rounded border border-rule/60 px-2 py-1"
               >
                 <span
-                  className={`font-medium uppercase ${SEVERITY_CLASS[diagnostic.severity] ?? "text-muted"}`}
+                  className={`font-semibold uppercase ${SEVERITY_CLASS[diagnostic.severity] ?? "text-muted"}`}
                 >
                   {diagnostic.severity}
                 </span>{" "}
@@ -412,7 +419,7 @@ function RunDetail({
 export function Detail({
   run,
   verifiedRun,
-  baselineRunId,
+  baseline: reference,
   call,
   source,
   sessionId,
@@ -460,7 +467,7 @@ export function Detail({
       key={run.run_id}
       run={run}
       verifiedRun={verifiedRun}
-      baselineRunId={baselineRunId}
+      baseline={reference}
       call={call}
       source={source}
       sessionId={sessionId}

@@ -3,11 +3,13 @@ import { Link } from "react-router-dom";
 
 import type { DataIndex, SessionInfo, SiteSummary } from "../../contracts";
 import { dataSource } from "../../datasource";
-import { racePair, racePath } from "../../race/model";
+import { racePath } from "../../race/model";
 import {
   armLabel,
   csiLabel,
   formatUtcDate,
+  methodLabel,
+  resolveStory,
   sessionTitle,
   showcaseSessions,
   siteName,
@@ -19,11 +21,11 @@ function SiteCard({ site }: { site: SiteSummary }) {
   return (
     <article
       data-testid="site-card"
-      className="rounded border border-panel bg-panel/40 p-4"
+      className="rounded-md bg-raised p-4"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="font-medium">{site.name}</h3>
+          <h3 className="text-body font-semibold">{site.name}</h3>
           <p className="text-xs text-muted">{site.river}</p>
         </div>
         <span
@@ -41,7 +43,7 @@ function SiteCard({ site }: { site: SiteSummary }) {
       </p>
       <Link
         to={`/new/${site.site_id}`}
-        className="mt-3 inline-block text-xs text-text underline-offset-2 hover:underline"
+        className="mt-3 inline-block text-ui text-action underline-offset-2 hover:underline"
       >
         Start a session →
       </Link>
@@ -60,12 +62,12 @@ function SessionCard({
   return (
     <article
       data-testid="showcase-session"
-      className="rounded border border-panel bg-panel/40 p-4"
+      className="rounded-md bg-raised p-4"
     >
       <div className="flex items-start justify-between gap-2">
         <Link
           to={`/s/${session.session_id}`}
-          className="font-medium underline-offset-2 hover:underline"
+          className="font-semibold underline-offset-2 hover:underline"
         >
           {title}
         </Link>
@@ -73,7 +75,7 @@ function SessionCard({
           className={`shrink-0 rounded border px-1.5 py-0.5 text-xs ${
             session.arm.arm_id === "ultrafast"
               ? "border-ultrafast text-ultrafast"
-              : "border-panel text-muted"
+              : "border-control text-muted"
           }`}
         >
           {armLabel(session.arm.arm_id)}
@@ -83,16 +85,16 @@ function SessionCard({
         {siteName(sites, session.site_id)} · {session.brief.event_id} ·{" "}
         {formatUtcDate(session.created_utc)}
       </p>
-      <div className="mt-3 flex gap-3 text-xs">
+      <div className="mt-3 flex gap-3 text-ui">
         <Link
           to={`/s/${session.session_id}`}
-          className="text-text underline-offset-2 hover:underline"
+          className="text-action underline-offset-2 hover:underline"
         >
           Open session
         </Link>
         <Link
           to={`/hero/${session.session_id}`}
-          className="text-text underline-offset-2 hover:underline"
+          className="text-action underline-offset-2 hover:underline"
         >
           3D flood replay
         </Link>
@@ -127,7 +129,7 @@ export function LandingPage() {
   if (error !== null) {
     return (
       <div className="mx-auto max-w-6xl p-8">
-        <h1 className="text-2xl font-semibold">Breakline</h1>
+        <h1 className="text-title font-semibold">Breakline</h1>
         <p role="alert" className="mt-4 text-sm text-flooded">
           Failed to load the index: {error}
         </p>
@@ -138,69 +140,61 @@ export function LandingPage() {
   if (index === null) {
     return (
       <div className="mx-auto max-w-6xl p-8">
-        <h1 className="text-2xl font-semibold">Breakline</h1>
+        <h1 className="text-title font-semibold">Breakline</h1>
         <p className="mt-4 text-sm text-muted">Loading…</p>
       </div>
     );
   }
 
   const sessions = showcaseSessions(index);
-  const firstSession = sessions[0];
-  const firstSite = index.sites[0];
-  const pair = racePair(index);
+  const { replay, search, pair } = resolveStory(index);
+  const town = replay ? siteName(index.sites, replay.site_id) : "a town";
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 p-8">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-8">
       <header>
-        <h1 className="text-2xl font-semibold">Breakline</h1>
-        <p className="mt-1 text-sm text-muted">
-          AI-proposed flood-defence schemes, checked by a flood simulator on
-          real UK floods.
+        <h1 className="text-section font-bold text-action">Breakline</h1>
+        <p className="mt-4 text-display font-bold tracking-tight">
+          Can a flood wall protect {town}?
+        </p>
+        <p className="mt-3 text-section text-muted">
+          AI proposes defences. A C++ simulator tests who stays dry and who
+          faces more flooding.
         </p>
       </header>
 
-      <Panel label="The story">
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <nav aria-label="The story" className="border-y border-rule py-5">
+        <ol className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <StoryStep
             n={1}
             title="Flood replay"
-            text="Watch the recorded flood move over the 3D terrain and buildings."
-            to={
-              firstSession !== undefined
-                ? `/hero/${firstSession.session_id}`
-                : null
-            }
-            cta="3D flood replay"
+            text="Watch a simulation of a real UK flood with no new defences."
+            to={replay ? `/hero/${encodeURIComponent(replay.session_id)}` : null}
+            cta="Replay the flood"
           />
           <StoryStep
             n={2}
             title="Search"
-            text="See the AI propose defences round by round and the simulator score each one."
-            to={
-              firstSession !== undefined
-                ? `/s/${firstSession.session_id}`
-                : firstSite !== undefined
-                  ? `/new/${firstSite.site_id}`
-                  : null
-            }
-            cta={firstSession !== undefined ? "Open session" : "Start a session"}
+            text="See which AI proposals pass the simulator’s checks."
+            to={search ? `/s/${encodeURIComponent(search.session_id)}` : null}
+            cta={search ? `Explore ${methodLabel(search.arm.arm_id)}` : "Search"}
           />
           <StoryStep
             n={3}
             title="Race"
-            text="Two sessions replay side by side against one target score."
-            to={pair !== null ? racePath(pair) : "/race"}
-            cta="Race"
+            text="Compare Ultra-fast and Standard against the same target."
+            to={pair ? racePath(pair) : null}
+            cta="Race models"
           />
           <StoryStep
             n={4}
             title="Evidence"
             text="Measured results, with their sources and limits."
             to="/evidence"
-            cta="Evidence"
+            cta="View evidence"
           />
         </ol>
-      </Panel>
+      </nav>
 
       <Panel label="Sites">
         {index.sites.length === 0 ? (
@@ -247,20 +241,23 @@ function StoryStep({
   cta: string;
 }) {
   return (
-    <li data-testid="story-step" className="flex flex-col gap-1 text-xs">
-      <span className="text-muted">
+    <li data-testid="story-step" className="flex flex-col items-start gap-2 text-ui">
+      <span className="text-section font-semibold">
         {n} · {title}
       </span>
-      <span className="text-text">{text}</span>
+      <span className="mb-1 text-muted">{text}</span>
       {to !== null ? (
         <Link
           to={to}
-          className="mt-1 text-text underline-offset-2 hover:underline"
+          className={n === 1
+            ? "mt-auto rounded-md bg-action px-4 py-2 font-bold text-bg hover:bg-text"
+            : "mt-auto py-2 font-semibold text-action underline-offset-4 hover:underline"
+          }
         >
           {cta} →
         </Link>
       ) : (
-        <span className="mt-1 text-muted">Not exported yet</span>
+        <span className="mt-auto py-2 text-muted">{title} recording unavailable</span>
       )}
     </li>
   );

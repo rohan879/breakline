@@ -6,6 +6,7 @@ import {
   commitUrl,
   engineSourcePath,
   hardwareLabel,
+  evidenceResults,
   llmCostByArm,
   median,
   medianAsWorst,
@@ -82,6 +83,46 @@ function emptySummary(): NormalisedEvidenceSummary {
     claims: [],
   };
 }
+
+describe("evidence availability", () => {
+  it("keeps missing, empty, metadata-only and pending reports out of results", () => {
+    for (const raw of [
+      null,
+      {},
+      { engine: [{}], cost_calibration: { note: "pending" } },
+      { validation: [{ site_id: "bewdley", csi: null }] },
+      {
+        generated_utc: "2026-12-20",
+        git_sha: "abc",
+        cost_calibration: {},
+        claims: [{ id: "C1", holds: null, numbers: "pending" }],
+      },
+    ]) {
+      expect(evidenceResults(normaliseSummary(raw))).toBeNull();
+    }
+  });
+
+  it("keeps partial results, zeroes, censored times and explicit negative results", () => {
+    for (const partial of [
+      { validation: [{ site_id: "bewdley", csi: 0 }] },
+      { speed: [speedRow({ time_to_target_s: null })] },
+      { cost_calibration: { within: false } },
+      { claims: [{ id: "C1", holds: false }] },
+      { claims: [{ id: "C7", holds: null, numbers: "not measured" }] },
+    ]) {
+      expect(evidenceResults(normaliseSummary(partial))).not.toBeNull();
+    }
+  });
+
+  it("does not label a host without timing results as measured", () => {
+    const mixed = normaliseSummary({
+      engine: [{ host: "test", cores: 4 }],
+      verification: [{ session_id: "test", ok: false }],
+    });
+    expect(evidenceResults(mixed)?.engine).toEqual([]);
+    expect(evidenceResults(mixed)?.verification).toHaveLength(1);
+  });
+});
 
 describe("normaliseSummary", () => {
   it("accepts a partially filled summary and marks missing sections empty", () => {

@@ -343,7 +343,8 @@ export class HeroScene {
     this.camera.position.copy(this.focus).addScaledVector(direction, distance);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.target.copy(this.focus);
-    this.controls.enableDamping = true;
+    // Damping stores angular momentum. Only manual gestures should coast.
+    this.controls.enableDamping = false;
     this.controls.maxPolarAngle = Math.PI * 0.48;
     this.controls.autoRotateSpeed = AUTO_ORBIT_SPEED;
     this.controls.addEventListener("start", this.stopAutoOrbit);
@@ -392,11 +393,13 @@ export class HeroScene {
   }
 
   pause(): void {
+    this.stopAutoOrbit();
     this.playing = false;
     this.emitStatus(true);
   }
 
   seek(time: number): void {
+    this.stopAutoOrbit();
     this.time = Math.min(Math.max(time, this.start), this.end);
     this.waterDirty = true;
     this.emitStatus(true);
@@ -895,7 +898,7 @@ export class HeroScene {
       this.waterDirty = false;
       this.updateWater();
     }
-    if (this.captureState === null) this.controls.update();
+    if (this.captureState === null) this.controls.update(dt);
     this.render();
     this.emitStatus(false);
   };
@@ -916,8 +919,9 @@ export class HeroScene {
     });
   }
 
-  private readonly stopAutoOrbit = (): void => {
+  readonly stopAutoOrbit = (): void => {
     this.controls.autoRotate = false;
+    this.controls.enableDamping = true;
   };
 
   private readonly onContextLost = (event: Event): void => {

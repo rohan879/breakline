@@ -28,8 +28,8 @@ function TimingTooltip({
     return null;
   }
   return (
-    <div className="max-w-[300px] rounded border border-panel bg-panel px-2 py-1 text-[11px] text-text">
-      <div className="font-medium">Round {timing.round}</div>
+    <div className="max-w-[300px] rounded border border-rule bg-raised px-2 py-1 text-caption text-text">
+      <div className="font-semibold">Round {timing.round}</div>
       <div className="text-muted">
         LLM {timing.llmS.toFixed(1)} s · sim {timing.simS.toFixed(1)} s
       </div>
@@ -67,14 +67,14 @@ export function TimingBars({ view }: { view: SessionView }) {
           >
             <XAxis
               dataKey="round"
-              tick={{ fill: "#8b949e", fontSize: 10 }}
+              tick={{ fill: "var(--color-muted)", fontSize: 12 }}
               tickFormatter={(value: number) => `R${value}`}
-              stroke="#8b949e"
+              stroke="var(--color-muted)"
             />
             <YAxis
-              tick={{ fill: "#8b949e", fontSize: 10 }}
+              tick={{ fill: "var(--color-muted)", fontSize: 12 }}
               tickFormatter={(value: number) => `${value}`}
-              stroke="#8b949e"
+              stroke="var(--color-muted)"
               width={32}
             />
             <Tooltip
@@ -98,7 +98,7 @@ export function TimingBars({ view }: { view: SessionView }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <div className="flex items-center gap-3 text-[10px] text-muted">
+      <div className="flex items-center gap-3 text-caption text-muted">
         <span className="flex items-center gap-1">
           <span
             className="inline-block h-2 w-2 rounded-sm"

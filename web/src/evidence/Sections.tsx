@@ -60,7 +60,7 @@ function Pending() {
   return <p className="text-muted">pending</p>;
 }
 
-const TH = "px-2 py-1 text-left font-medium whitespace-nowrap";
+const TH = "px-2 py-1 text-left font-semibold whitespace-nowrap";
 const TD = "px-2 py-1 whitespace-nowrap";
 
 function SectionHeader({
@@ -68,12 +68,12 @@ function SectionHeader({
   kind,
 }: {
   title: string;
-  kind: "measured" | "estimated";
+  kind?: "measured" | "estimated";
 }) {
   return (
     <div className="flex items-center gap-2">
       <span>{title}</span>
-      <MeasureTag kind={kind} />
+      {kind && <MeasureTag kind={kind} />}
     </div>
   );
 }
@@ -117,7 +117,7 @@ export function ClaimsSection({ summary }: SectionProps) {
   const robustnessPresent = summary.robustness.length > 0;
   return (
     <Panel label="Claims">
-      <SectionHeader title="Claims and their tests" kind="measured" />
+      <SectionHeader title="Claims and their tests" />
       {summary.claims.length === 0 ? (
         <Pending />
       ) : (
@@ -132,7 +132,7 @@ export function ClaimsSection({ summary }: SectionProps) {
           </thead>
           <tbody>
             {summary.claims.map((claim) => (
-              <tr key={claim.id} className="border-t border-panel align-top">
+              <tr key={claim.id} className="border-t border-rule align-top">
                 <td className={TD}>{claim.id}</td>
                 <td className={`${TD} whitespace-normal`}>{claim.text}</td>
                 <td className={TD}>
@@ -162,7 +162,7 @@ export function ValidationSection({ summary, base }: SectionProps) {
   ];
   return (
     <Panel label="Validation">
-      <SectionHeader title="Recorded flood replay" kind="measured" />
+      <SectionHeader title="Recorded flood replay" kind={summary.validation.length ? "measured" : undefined} />
       {summary.validation.length === 0 ? (
         <Pending />
       ) : (
@@ -189,7 +189,7 @@ export function ValidationSection({ summary, base }: SectionProps) {
                 return (
                   <tr
                     key={`${row.site_id}-${row.event_id}-${row.window}-${index}`}
-                    className="border-t border-panel"
+                    className="border-t border-rule"
                   >
                     <td className={TD}>{row.site_id}</td>
                     <td className={TD}>{row.event_id}</td>
@@ -245,7 +245,7 @@ export function ValidationSection({ summary, base }: SectionProps) {
         <strong className="text-text">Honest framing:</strong> {HONEST_FRAMING}
       </p>
       <div className="mt-4">
-        <SectionHeader title="Physics tests (passing)" kind="measured" />
+        <SectionHeader title="Physics test definitions" />
         <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-text">
           {PHYSICS_TESTS.map((test) => (
             <li key={test.name}>
@@ -256,7 +256,6 @@ export function ValidationSection({ summary, base }: SectionProps) {
               >
                 {test.name}
               </SourceLink>
-              : passing
             </li>
           ))}
         </ul>
@@ -264,7 +263,7 @@ export function ValidationSection({ summary, base }: SectionProps) {
       {images.length > 0 && (
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           {images.map((image) => (
-            <figure key={image} className="rounded border border-panel p-2">
+            <figure key={image} className="rounded border border-rule p-2">
               <a
                 href={publicUrl(base, image)}
                 target="_blank"
@@ -284,7 +283,7 @@ export function ValidationSection({ summary, base }: SectionProps) {
         </div>
       )}
       <div className="mt-6">
-        <SectionHeader title="Hydraulic checks" kind="measured" />
+        <SectionHeader title="Hydraulic checks" kind={summary.hydraulic_checks.length ? "measured" : undefined} />
         {summary.hydraulic_checks.length === 0 ? (
           <Pending />
         ) : (
@@ -303,7 +302,7 @@ export function ValidationSection({ summary, base }: SectionProps) {
                 {summary.hydraulic_checks.map((row, index) => (
                   <tr
                     key={`${row.check ?? "check"}-${index}`}
-                    className="border-t border-panel align-top"
+                    className="border-t border-rule align-top"
                   >
                     <td className={TD}>{row.check ?? EMPTY}</td>
                     <td className={TD}>{row.event_id ?? EMPTY}</td>
@@ -340,7 +339,7 @@ export function ValidationSection({ summary, base }: SectionProps) {
 export function EngineSection({ summary }: SectionProps) {
   return (
     <Panel label="Engine speed">
-      <SectionHeader title="Batch simulation timing" kind="measured" />
+      <SectionHeader title="Batch simulation timing" kind={summary.engine.length ? "measured" : undefined} />
       {summary.engine.length === 0 ? (
         <Pending />
       ) : (
@@ -365,7 +364,7 @@ export function EngineSection({ summary }: SectionProps) {
                 return (
                   <tr
                     key={`${row.site_id}-${row.host}-${index}`}
-                    className="border-t border-panel"
+                    className="border-t border-rule"
                   >
                     <td className={TD}>{row.site_id}</td>
                     <td className={TD}>{row.host}</td>
@@ -404,7 +403,7 @@ export function EngineSection({ summary }: SectionProps) {
         </div>
       )}
       <div className="mt-6">
-        <SectionHeader title="LLM microbenchmark" kind="measured" />
+        <SectionHeader title="LLM microbenchmark" kind={summary.llm_micro.length ? "measured" : undefined} />
         {summary.llm_micro.length === 0 ? (
           <Pending />
         ) : (
@@ -423,7 +422,7 @@ export function EngineSection({ summary }: SectionProps) {
                 {summary.llm_micro.map((row, index) => (
                   <tr
                     key={`${row.model}-${index}`}
-                    className="border-t border-panel"
+                    className="border-t border-rule"
                   >
                     <td className={TD}>{row.model}</td>
                     <td className={TD}>
@@ -473,7 +472,7 @@ export function AiContributionSection({ summary }: SectionProps) {
         <>
           {briefs.map((block) => (
             <div key={block.brief_id} className="mt-4">
-              <h3 className="text-sm font-medium text-text">
+              <h3 className="text-sm font-semibold text-text">
                 Brief {block.brief_id}
               </h3>
               <div className="mt-2">
@@ -499,7 +498,7 @@ export function AiContributionSection({ summary }: SectionProps) {
                   </thead>
                   <tbody>
                     {block.arms.map((row) => (
-                      <tr key={row.arm} className="border-t border-panel">
+                      <tr key={row.arm} className="border-t border-rule">
                         <td className={TD}>{row.arm}</td>
                         <td className={TD}>
                           <SummaryLink summary={summary}>
@@ -580,7 +579,7 @@ export function AiContributionSection({ summary }: SectionProps) {
                   </thead>
                   <tbody>
                     {sims.map((row) => (
-                      <tr key={row.arm} className="border-t border-panel">
+                      <tr key={row.arm} className="border-t border-rule">
                         <td className={TD}>{row.arm}</td>
                         <td className={TD}>
                           <SummaryLink summary={summary}>
@@ -631,7 +630,7 @@ export function AiContributionSection({ summary }: SectionProps) {
                     return (
                       <tr
                         key={`${row.brief_id}-${row.arm}-${row.seed}`}
-                        className="border-t border-panel"
+                        className="border-t border-rule"
                       >
                         <td className={TD}>{row.brief_id}</td>
                         <td className={TD}>{row.arm}</td>
@@ -732,7 +731,7 @@ export function SpeedSection({ summary }: SectionProps) {
               </thead>
               <tbody>
                 {stats.map((row) => (
-                  <tr key={row.arm} className="border-t border-panel">
+                  <tr key={row.arm} className="border-t border-rule">
                     <td className={TD}>{row.arm}</td>
                     <td className={TD}>{row.model ?? EMPTY}</td>
                     <td className={TD}>
@@ -803,7 +802,7 @@ export function SpeedSection({ summary }: SectionProps) {
                   return (
                     <tr
                       key={`${row.brief_id}-${row.arm}-${row.seed}`}
-                      className="border-t border-panel"
+                      className="border-t border-rule"
                     >
                       <td className={TD}>{row.brief_id}</td>
                       <td className={TD}>{row.arm}</td>
@@ -866,7 +865,7 @@ export function SpeedSection({ summary }: SectionProps) {
 export function RobustnessSection({ summary }: SectionProps) {
   return (
     <Panel label="Robustness and verification">
-      <SectionHeader title="Robustness under perturbation" kind="measured" />
+      <SectionHeader title="Robustness under perturbation" kind={summary.robustness.length ? "measured" : undefined} />
       {summary.robustness.length === 0 ? (
         <Pending />
       ) : (
@@ -885,7 +884,7 @@ export function RobustnessSection({ summary }: SectionProps) {
               {summary.robustness.map((row) => {
                 const source = robustnessSourcePath(row.session_id);
                 return (
-                  <tr key={row.session_id} className="border-t border-panel">
+                  <tr key={row.session_id} className="border-t border-rule">
                     <td className={TD}>{row.session_id}</td>
                     <td className={TD}>
                       <SourceLink gitSha={summary.git_sha} path={source}>
@@ -925,7 +924,7 @@ export function RobustnessSection({ summary }: SectionProps) {
         </div>
       )}
       <div className="mt-6">
-        <SectionHeader title="Verification (C5)" kind="measured" />
+        <SectionHeader title="Verification (C5)" kind={summary.verification.length ? "measured" : undefined} />
         {summary.verification.length === 0 ? (
           <Pending />
         ) : (
@@ -943,7 +942,7 @@ export function RobustnessSection({ summary }: SectionProps) {
                 {summary.verification.map((row) => {
                   const source = verificationSourcePath(row.session_id);
                   return (
-                    <tr key={row.session_id} className="border-t border-panel">
+                    <tr key={row.session_id} className="border-t border-rule">
                       <td className={TD}>{row.session_id}</td>
                       <td className={TD}>
                         <SourceLink gitSha={summary.git_sha} path={source}>
@@ -977,7 +976,7 @@ export function CostSection({ summary }: SectionProps) {
   const calibration = summary.cost_calibration;
   return (
     <Panel label="Cost">
-      <SectionHeader title="Scheme cost model calibration" kind="estimated" />
+      <SectionHeader title="Scheme cost model calibration" kind={calibration ? "estimated" : undefined} />
       {calibration === null ? (
         <Pending />
       ) : (
@@ -1021,7 +1020,7 @@ export function CostSection({ summary }: SectionProps) {
         </div>
       )}
       <div className="mt-6">
-        <SectionHeader title="LLM USD per arm" kind="measured" />
+        <SectionHeader title="LLM USD per arm" kind={summary.ai_contribution.length ? "measured" : undefined} />
         {summary.ai_contribution.length === 0 ? (
           <Pending />
         ) : (
@@ -1041,7 +1040,7 @@ export function CostSection({ summary }: SectionProps) {
                 </thead>
                 <tbody>
                   {stats.map((row) => (
-                    <tr key={row.arm} className="border-t border-panel">
+                    <tr key={row.arm} className="border-t border-rule">
                       <td className={TD}>{row.arm}</td>
                       <td className={TD}>
                         <SummaryLink summary={summary}>
@@ -1107,7 +1106,7 @@ function UserValueTable({
             return (
               <tr
                 key={`${row.participant}-${row.arm}-${index}`}
-                className="border-t border-panel"
+                className="border-t border-rule"
               >
                 <td className={TD}>
                   <SourceLink gitSha={summary.git_sha} path={recordPath}>

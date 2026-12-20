@@ -8,11 +8,11 @@ import { formatScore, modelLabel } from "../../lib/format";
 import type { SessionView } from "../../lib/reducer";
 import { MiniWall } from "../../race/MiniWall";
 import { RaceChart } from "../../race/RaceChart";
-import { columnClock } from "../../race/model";
+import { columnClock, finalResultLabel } from "../../race/model";
 import { createRaceStore } from "../../race/store";
 import { SPEEDS, formatSpeed } from "../../session/store";
 import { loadSiteAssets, type SiteAssets } from "../../wall/assets";
-import { armLabel } from "../landing";
+import { methodLabel } from "../landing";
 import { Panel } from "../Panel";
 
 interface SiteBundle {
@@ -70,7 +70,6 @@ interface RaceColumnProps {
   bundle: SiteBundle;
   clockT: number;
   endT: number;
-  reachedT: number | null;
 }
 
 function RaceColumn({
@@ -81,39 +80,22 @@ function RaceColumn({
   bundle,
   clockT,
   endT,
-  reachedT,
 }: RaceColumnProps) {
   const best = view.best[view.best.length - 1];
   const roundsDone = view.rounds.filter(
     (round) => round.endedT !== undefined,
   ).length;
   const roundsTotal = Math.max(info?.arm.rounds ?? 0, view.rounds.length);
-  const armId = info?.arm.arm_id ?? "";
   const model = info?.arm.proposer_model;
 
   return (
     <Panel label={label}>
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span
-            className={`rounded border px-2 ${
-              armId === "ultrafast"
-                ? "border-ultrafast text-ultrafast"
-                : "border-panel text-muted"
-            }`}
-          >
-            {armLabel(armId)}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-ui">
+          <span className="text-muted">{model ? modelLabel(model) : null}</span>
+          <span data-testid="race-clock" className="tabular-nums">
+            Replay elapsed · {columnClock(clockT, endT).toFixed(1)} s
           </span>
-          {model !== null && model !== undefined && (
-            <span className="text-muted">{modelLabel(model)}</span>
-          )}
-        </div>
-
-        <div
-          data-testid="race-clock"
-          className="text-4xl font-semibold tabular-nums text-text"
-        >
-          {columnClock(clockT, endT).toFixed(1)} s
         </div>
 
         {bundle.manifest !== null && info !== null ? (
@@ -125,10 +107,10 @@ function RaceColumn({
             assets={bundle.assets}
           />
         ) : (
-          <div className="aspect-square w-full rounded border border-panel/40" />
+          <div className="h-60 w-full rounded border border-rule/60" />
         )}
 
-        <dl className="grid grid-cols-2 gap-2 text-xs">
+        <dl className="grid grid-cols-2 gap-2 text-ui">
           <div>
             <dt className="text-muted">Best score</dt>
             <dd data-testid="race-best" className="tabular-nums text-text">
@@ -140,12 +122,6 @@ function RaceColumn({
             <dd data-testid="race-rounds" className="tabular-nums text-text">
               {roundsDone}
               {roundsTotal > 0 ? ` / ${roundsTotal}` : ""}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted">Time to target</dt>
-            <dd data-testid="race-reached" className="tabular-nums text-text">
-              {reachedT === null ? "not reached" : `${reachedT.toFixed(1)} s`}
             </dd>
           </div>
         </dl>
@@ -186,13 +162,19 @@ function RaceView({ aId, bId }: { aId: string; bId: string }) {
   );
   const columnB = siteB !== null && siteB === siteA ? bundleA : bundleB;
   const bundleError = bundleA.error ?? columnB.error;
+  const nameA = infoA ? methodLabel(infoA.arm.arm_id) : "Session a";
+  const nameB = infoB ? methodLabel(infoB.arm.arm_id) : "Session b";
+  const result = finalResultLabel(summary, nameA, nameB);
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4 p-8">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-8 py-5">
       <header className="flex items-center gap-4">
-        <h1 className="text-2xl font-semibold">Race</h1>
-        <div className="ml-auto flex items-center gap-1 text-xs text-muted">
-          <span>Speed</span>
+        <h1 className="text-title font-bold">Race</h1>
+        <Link to="/evidence" className="text-ui font-semibold text-action hover:underline">
+          View evidence →
+        </Link>
+        <div className="ml-auto flex items-center gap-1 text-ui text-muted">
+          <span>Replay speed</span>
           {SPEEDS.map((option) => (
             <button
               key={String(option)}
@@ -201,7 +183,7 @@ function RaceView({ aId, bId }: { aId: string; bId: string }) {
               className={`rounded border px-1.5 py-0.5 ${
                 speed === option
                   ? "border-text text-text"
-                  : "border-panel text-muted"
+                  : "border-control text-muted"
               }`}
               onClick={() => setSpeed(option)}
             >
@@ -225,39 +207,52 @@ function RaceView({ aId, bId }: { aId: string; bId: string }) {
         <p className="text-xs text-muted">Loading sessions…</p>
       )}
 
-      <div className="grid grid-cols-2 gap-4">
-        <RaceColumn
-          label="Session a"
-          sessionId={aId}
-          info={infoA}
-          view={viewA}
-          bundle={bundleA}
-          clockT={clockT}
-          endT={endA}
-          reachedT={summary?.a.reachedT ?? null}
-        />
-        <RaceColumn
-          label="Session b"
-          sessionId={bId}
-          info={infoB}
-          view={viewB}
-          bundle={columnB}
-          clockT={clockT}
-          endT={endB}
-          reachedT={summary?.b.reachedT ?? null}
-        />
-      </div>
+      {load !== "loading" && !error && result && summary && (
+        <section aria-label="Final result" className="border-t border-rule pt-3">
+          <h2 className="text-ui font-semibold text-action">
+            Final result{summary.target !== null && ` · Target score ${formatScore(summary.target)}`}
+          </h2>
+          <p data-testid="race-summary" className="mt-1 text-outcome font-bold tracking-tight tabular-nums">
+            {result}
+          </p>
+        </section>
+      )}
 
-      <Panel label="Progress">
-        <RaceChart
-          viewA={viewA}
-          viewB={viewB}
-          infoA={infoA}
-          infoB={infoB}
-          summary={summary}
-          maxT={Math.max(endA, endB)}
-        />
-      </Panel>
+      {load !== "loading" && !error && (
+        <>
+          <div className="grid grid-cols-2 gap-4">
+            <RaceColumn
+              label={nameA}
+              sessionId={aId}
+              info={infoA}
+              view={viewA}
+              bundle={bundleA}
+              clockT={clockT}
+              endT={endA}
+            />
+            <RaceColumn
+              label={nameB}
+              sessionId={bId}
+              info={infoB}
+              view={viewB}
+              bundle={columnB}
+              clockT={clockT}
+              endT={endB}
+            />
+          </div>
+
+          <Panel label="Progress">
+            <RaceChart
+              viewA={viewA}
+              viewB={viewB}
+              infoA={infoA}
+              infoB={infoB}
+              summary={summary}
+              maxT={Math.max(endA, endB)}
+            />
+          </Panel>
+        </>
+      )}
     </div>
   );
 }
@@ -270,7 +265,7 @@ export function RacePage() {
   if (a === "" || b === "") {
     return (
       <div className="mx-auto max-w-6xl p-8">
-        <h1 className="text-2xl font-semibold">Race</h1>
+        <h1 className="text-title font-bold">Race</h1>
         <p className="mt-2 text-sm text-muted">
           No race pair selected.{" "}
           <Link to="/" className="text-text underline-offset-2 hover:underline">

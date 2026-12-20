@@ -16,6 +16,7 @@ import {
   columnClock,
   dueEntries,
   finalBest,
+  finalResultLabel,
   mergeTimeline,
   miniSlots,
   racePair,
@@ -259,6 +260,34 @@ describe("speedup text (WEB §4.5)", () => {
         0.5,
       ),
     ).toBe("not reached vs not reached");
+  });
+});
+
+describe("final race result above the replay", () => {
+  const a = { reachedT: 29.399, endT: 54.18 };
+  const b = { reachedT: null, endT: 53.72 };
+  const names = ["Ultra-fast", "Standard"] as const;
+
+  it("has no verdict during loading", () => {
+    expect(finalResultLabel(null, ...names)).toBeNull();
+  });
+
+  it("names the unsuccessful arm on either side without a ratio", () => {
+    expect(finalResultLabel({ a, b, target: -0.09 }, ...names)).toBe(
+      "Ultra-fast reached at 29.4 s · Standard not reached (no feasible run)",
+    );
+    expect(finalResultLabel({ a: b, b: a, target: -0.09 }, ...names)).toBe(
+      "Ultra-fast not reached (no feasible run) · Standard reached at 29.4 s",
+    );
+  });
+
+  it("separates no target from two final qualifying times", () => {
+    expect(finalResultLabel({ a: b, b, target: null }, ...names)).toBe(
+      "Ultra-fast vs Standard · no feasible run in either session",
+    );
+    expect(finalResultLabel({
+      a: { reachedT: 41, endT: 60 }, b: { reachedT: 132, endT: 140 }, target: 0.6,
+    }, ...names)).toBe("Ultra-fast vs Standard · reached at 41 s vs 132 s → 3.2× faster");
   });
 });
 

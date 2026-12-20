@@ -1,5 +1,15 @@
-import type { SessionView } from "../lib/reducer";
+import { countsAsSimulation, type SessionView } from "../lib/reducer";
 import { bestRunOfRound, bestScoringRunOfRound } from "../wall/layout";
+
+export function simulationCounts(view: SessionView) {
+  const runs = Object.values(view.runs).filter((run) =>
+    countsAsSimulation(run, view.baselineRunId),
+  );
+  return {
+    simulated: runs.length,
+    feasible: runs.filter((run) => run.metrics?.feasible).length,
+  };
+}
 
 /** Highest round number seen so far (at least 1). */
 export function latestRound(view: SessionView): number {

@@ -11,6 +11,7 @@ import {
   nextPinnedRound,
   roundsTotal,
   selectedRunId,
+  simulationCounts,
 } from "./selection";
 
 function loadRecordedFixture(): SessionEvent[] {
@@ -24,6 +25,15 @@ function loadRecordedFixture(): SessionEvent[] {
 }
 
 describe("session view selection", () => {
+  it("counts simulated screens only, including failures but excluding the reference and checks", () => {
+    const view = reduceAll(loadRecordedFixture());
+    expect(simulationCounts(view)).toEqual({ feasible: 3, simulated: 3 });
+    const wall = view.runs["west-wall"]!;
+    const copy = { ...wall, simulated: false, run_id: "copy" };
+    const rejected = { ...wall, run_id: "rejected", metrics: { ...wall.metrics!, feasible: false } };
+    expect(simulationCounts({ ...view, runs: { ...view.runs, copy, rejected } }))
+      .toEqual({ feasible: 3, simulated: 4 });
+  });
   it("defaults to the latest round and the round's best feasible run", () => {
     const view = reduceAll(loadRecordedFixture());
     expect(latestRound(view)).toBe(1);
