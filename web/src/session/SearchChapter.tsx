@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useStore } from "zustand";
 
@@ -9,6 +9,7 @@ import { useStage } from "../stage/StageProvider";
 import type { StageLayer } from "../stage/types";
 import { wallBuildingStatuses } from "../wall/buildingStatus";
 import { buildWallSlots, type WallRun, type WallSlot } from "../wall/layout";
+import { AiUnderTheHood } from "./AiUnderTheHood";
 import { Anchored } from "./Anchored";
 import { useRandomComparison } from "./randomCompare";
 import { createReplayStore } from "./replay";
@@ -62,6 +63,12 @@ export function SearchChapter({ sessionId }: SearchChapterProps) {
   const [mode, setMode] = useState<"terrain" | "grid">("terrain");
   const [selected, setSelected] = useState<string | null>(null);
   const [pinnedRound, setPinnedRound] = useState<number | null>(null);
+  const [hoodRunId, setHoodRunId] = useState<string | null>(null);
+  const closeHood = useCallback(() => setHoodRunId(null), []);
+  const openHood = useCallback((runId: string) => {
+    setSelected(runId);
+    setHoodRunId(runId);
+  }, []);
 
   const latestRound = view.rounds.reduce((n, r) => Math.max(n, r.round), 0);
   const round = pinnedRound !== null ? Math.min(pinnedRound, Math.max(latestRound, 1)) : latestRound;
@@ -80,6 +87,7 @@ export function SearchChapter({ sessionId }: SearchChapterProps) {
   const t0 = events.find((e) => e.type === "session.started")?.t ?? events[0]?.t ?? 0;
   const searchEndT = final?.rounds.at(-1)?.endedT ?? null;
   const selectedRun: WallRun | null = selected !== null ? (view.runs[selected] ?? null) : null;
+  const hoodRun = hoodRunId !== null ? (view.runs[hoodRunId] ?? final?.runs[hoodRunId] ?? null) : null;
 
   // Stage: search pose, calm ghost of the do-nothing flood, proposals as lines.
   useEffect(() => {
@@ -201,6 +209,7 @@ export function SearchChapter({ sessionId }: SearchChapterProps) {
               reasons={failureReasons(featured, info.brief)}
               selected={selected === featured.run_id}
               onShow={() => setSelected(selected === featured.run_id ? null : featured.run_id)}
+              onHood={() => openHood(featured.run_id)}
             />
           )}
           <BestCard
@@ -210,6 +219,7 @@ export function SearchChapter({ sessionId }: SearchChapterProps) {
             onlyOne={counts.feasible === 1}
             selected={best !== null && selected === best.run_id}
             onShow={() => best && setSelected(selected === best.run_id ? null : best.run_id)}
+            onHood={() => best && openHood(best.run_id)}
             sessionId={sessionId}
             random={random}
             loading={load === "loading"}
@@ -239,6 +249,7 @@ export function SearchChapter({ sessionId }: SearchChapterProps) {
           selected={selected}
           doNothingFlooded={baseline?.metrics?.properties_flooded ?? null}
           onSelect={setSelected}
+          onHood={openHood}
           onRound={(r) => setPinnedRound(r >= latestRound ? null : r)}
           onShowOnTerrain={() => setMode("terrain")}
         />
@@ -262,6 +273,12 @@ export function SearchChapter({ sessionId }: SearchChapterProps) {
           onSkip={() => store.getState().skipToEnd()}
         />
       )}
+
+      {hoodRun !== null && info !== null && (
+        <div className="pointer-events-auto">
+          <AiUnderTheHood key={hoodRun.run_id} sessionId={sessionId} info={info} run={hoodRun} onClose={closeHood} />
+        </div>
+      )}
     </ChapterFrame>
   );
 }
@@ -282,11 +299,13 @@ function PayoffCard({
   reasons,
   selected,
   onShow,
+  onHood,
 }: {
   run: WallRun;
   reasons: string[];
   selected: boolean;
   onShow: () => void;
+  onHood: () => void;
 }) {
   const m = run.metrics!;
   return (
@@ -310,9 +329,12 @@ function PayoffCard({
           </li>
         ))}
       </ul>
-      <div className="mt-4 flex items-center gap-4">
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <button type="button" onClick={onShow} aria-pressed={selected} className="rounded-full border border-glass-edge px-4 py-2 text-ui text-paper hover:border-lumen">
           {selected ? "Hide on terrain" : "Show who it floods"}
+        </button>
+        <button type="button" onClick={onHood} className="text-ui font-semibold text-lumen hover:underline">
+          Under the hood ›
         </button>
         <span className="font-mono text-[0.8125rem] text-fog">
           {formatScore(m.score)} · {formatGbpCompact(m.cost_gbp)}
@@ -329,6 +351,7 @@ function BestCard({
   onlyOne,
   selected,
   onShow,
+  onHood,
   sessionId,
   random,
   loading,
@@ -339,6 +362,7 @@ function BestCard({
   onlyOne: boolean;
   selected: boolean;
   onShow: () => void;
+  onHood: () => void;
   sessionId: string;
   random: ReturnType<typeof useRandomComparison>;
   loading: boolean;
@@ -361,9 +385,12 @@ function BestCard({
             {run.metrics!.properties_protected} stay dry
           </p>
           <p className="mt-3 text-ui text-paper">{feasibleSummary(run, doNothingFlooded)}</p>
-          <div className="mt-4 flex items-center gap-4">
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button type="button" onClick={onShow} aria-pressed={selected} className="rounded-full border border-glass-edge px-4 py-2 text-ui text-paper hover:border-lumen">
               {selected ? "Hide on terrain" : "Show on terrain"}
+            </button>
+            <button type="button" onClick={onHood} className="text-ui font-semibold text-lumen hover:underline">
+              Under the hood ›
             </button>
             {run.frames_file && (
               <Link to={`/hero/${encodeURIComponent(sessionId)}?run=${encodeURIComponent(run.run_id)}`} className="text-ui text-lumen hover:underline">
@@ -496,6 +523,7 @@ function GridView({
   selected,
   doNothingFlooded,
   onSelect,
+  onHood,
   onRound,
   onShowOnTerrain,
 }: {
@@ -507,6 +535,7 @@ function GridView({
   selected: string | null;
   doNothingFlooded: number | null;
   onSelect: (runId: string | null) => void;
+  onHood: (runId: string) => void;
   onRound: (round: number) => void;
   onShowOnTerrain: () => void;
 }) {
@@ -544,7 +573,7 @@ function GridView({
       </header>
       <div className="mt-6 grid grid-cols-[120px_repeat(4,minmax(0,1fr))] gap-3">
         {rows.map((row) => (
-          <Row key={row} label={ai ? STRATEGIST_ROWS[row]! : ""} slots={slots.filter((s) => s.row === row)} selected={selected} onSelect={onSelect} />
+          <Row key={row} label={ai ? STRATEGIST_ROWS[row]! : ""} slots={slots.filter((s) => s.row === row)} selected={selected} onSelect={onSelect} onHood={onHood} />
         ))}
       </div>
       <footer className="mt-5 flex justify-between text-ui text-mist">
@@ -567,17 +596,19 @@ function Row({
   slots,
   selected,
   onSelect,
+  onHood,
 }: {
   label: string;
   slots: WallSlot[];
   selected: string | null;
   onSelect: (runId: string | null) => void;
+  onHood: (runId: string) => void;
 }) {
   return (
     <>
       <p className="self-center font-display text-[1.75rem] text-paper italic">{label}</p>
       {slots.map((slot) => (
-        <GridTile key={slot.index} slot={slot} selected={slot.runId !== undefined && slot.runId === selected} onSelect={onSelect} />
+        <GridTile key={slot.index} slot={slot} selected={slot.runId !== undefined && slot.runId === selected} onSelect={onSelect} onHood={onHood} />
       ))}
     </>
   );
@@ -587,10 +618,12 @@ function GridTile({
   slot,
   selected,
   onSelect,
+  onHood,
 }: {
   slot: WallSlot;
   selected: boolean;
   onSelect: (runId: string | null) => void;
+  onHood: (runId: string) => void;
 }) {
   const run = slot.run;
   if (run === undefined) {
@@ -616,25 +649,37 @@ function GridTile({
       ? "border-kept/70"
       : "border-glass-edge";
   return (
-    <button
-      type="button"
-      data-testid="grid-tile"
-      aria-pressed={selected}
-      onClick={() => onSelect(selected ? null : run.run_id)}
-      className={`flex h-[132px] flex-col items-start rounded-[14px] border bg-deep/40 px-4 py-3 text-left ${border} ${state === "not_simulated" ? "bg-[repeating-linear-gradient(135deg,transparent_0_10px,rgb(255_255_255/0.025)_10px_20px)]" : ""}`}
+    <div
+      className={`relative h-[132px] rounded-[14px] border bg-deep/40 ${border} ${state === "not_simulated" ? "bg-[repeating-linear-gradient(135deg,transparent_0_10px,rgb(255_255_255/0.025)_10px_20px)]" : ""}`}
     >
-      <span className="text-ui font-semibold">{head}</span>
-      {run.simulated && m !== null && (
-        <span className="mt-1 font-display text-[1.6rem] leading-tight text-paper">
-          {m.properties_protected} dry · {m.properties_newly_flooded} newly flooded
-        </span>
-      )}
-      <span className="mt-1 line-clamp-1 text-[0.8125rem] text-mist" title={tileReason(run) ?? undefined}>{capitalise(tileReason(run) ?? "")}</span>
-      {run.simulated && m !== null && (
-        <span className="mt-auto font-mono text-[0.75rem] text-fog">
-          {formatScore(m.score)} · {formatGbpCompact(m.cost_gbp)}
-        </span>
-      )}
-    </button>
+      <button
+        type="button"
+        data-testid="grid-tile"
+        aria-pressed={selected}
+        onClick={() => onSelect(selected ? null : run.run_id)}
+        className="flex h-full w-full flex-col items-start rounded-[14px] px-4 py-3 text-left"
+      >
+        <span className="text-ui font-semibold">{head}</span>
+        {run.simulated && m !== null && (
+          <span className="mt-1 font-display text-[1.6rem] leading-tight text-paper">
+            {m.properties_protected} dry · {m.properties_newly_flooded} newly flooded
+          </span>
+        )}
+        <span className="mt-1 line-clamp-1 text-[0.8125rem] text-mist" title={tileReason(run) ?? undefined}>{capitalise(tileReason(run) ?? "")}</span>
+        {run.simulated && m !== null && (
+          <span className="mt-auto font-mono text-[0.75rem] text-fog">
+            {formatScore(m.score)} · {formatGbpCompact(m.cost_gbp)}
+          </span>
+        )}
+      </button>
+      <button
+        type="button"
+        aria-label={`Under the hood: ${run.scheme.label ?? run.run_id}`}
+        onClick={() => onHood(run.run_id)}
+        className="absolute right-3 bottom-2.5 font-mono text-[0.7rem] text-lumen hover:underline"
+      >
+        Under the hood ›
+      </button>
+    </div>
   );
 }

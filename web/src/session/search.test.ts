@@ -4,6 +4,7 @@ import type { Brief, DataIndex, Diagnostic, RunMetrics, RunRecord, Scheme, Sessi
 import { reduceAll } from "../lib/reducer";
 import { pickRandomComparison } from "./randomCompare";
 import {
+  aiOriginLine,
   failureReasons,
   feasibleSummary,
   featuredFailedRun,
@@ -258,6 +259,18 @@ describe("geometry helpers", () => {
       [2, "kept"],
       [3, "newly"],
     ]);
+  });
+});
+
+describe("AI origin line (WEB §4.2)", () => {
+  it("names the strategist, round, session and parents", () => {
+    const r = record("r", { scheme: { scheme_id: "r", label: "r", origin: { kind: "ai", strategist: "targeted", round: 8, parent_ids: ["r02-s1-0"] } } });
+    expect(aiOriginLine(r, "40173eee")).toBe("targeted · round 8 · session 40173eee · from r02-s1-0");
+  });
+
+  it("falls back to the kind and the run's round, and omits absent parents", () => {
+    const r = record("x0001", { scheme: { scheme_id: "x0001", label: "x0001", origin: { kind: "random" } } });
+    expect(aiOriginLine({ ...r, round: 3 }, "s")).toBe("random · round 3 · session s");
   });
 });
 

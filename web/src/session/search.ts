@@ -282,6 +282,24 @@ export function lineMidpoint(coords: readonly XY[]): XY | null {
   return coords[coords.length - 1]!;
 }
 
+/**
+ * Origin line for an AI proposal's Under-the-hood sheet (WEB §4.2), e.g.
+ * "targeted · round 8 · session 40173eee · from r02-s1-0".
+ */
+export function aiOriginLine(run: RunRecord & { round?: number | null }, sessionId: string): string {
+  const origin = run.scheme.origin;
+  const parts = [
+    origin.strategist ?? origin.kind,
+    `round ${origin.round ?? run.round ?? "—"}`,
+    `session ${sessionId}`,
+  ];
+  const parents = origin.parent_ids ?? [];
+  if (parents.length > 0) {
+    parts.push(`from ${parents.join(", ")}`);
+  }
+  return parts.join(" · ");
+}
+
 /** Tile reason line: the top diagnostic, or the feasible verdict. */
 export function tileReason(run: RunRecord): string | null {
   const m = run.metrics;

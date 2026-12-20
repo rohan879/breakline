@@ -5,6 +5,7 @@ import { metricRows } from "../detail/metrics";
 import { runGeoJson, runJson } from "../detail/export";
 import { formatScore, modelLabel } from "../lib/format";
 import type { XY } from "../stage/types";
+import { topDiagnosticMessage } from "../wall/tileInfo";
 import { briefFailures, diagnosticXY, windowHours, windowLabel } from "./result";
 
 function download(name: string, text: string, type: string) {
@@ -48,6 +49,7 @@ export function UnderTheHood({
   provenance,
   onLocate,
   onClose,
+  source = "user",
 }: {
   record: RunRecord;
   brief: Brief;
@@ -57,6 +59,8 @@ export function UnderTheHood({
   provenance: { origin: string; framesPath: string | null; frameCount: number | null; frameStepS: number | null };
   onLocate: (xy: XY) => void;
   onClose: () => void;
+  /** "user" for the sandbox's own lines, "ai" for a model's proposals. */
+  source?: "user" | "ai";
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -81,7 +85,7 @@ export function UnderTheHood({
       <div className="mt-6 grid grid-cols-2 gap-8">
         <div>
           <p className="label text-mist">Score</p>
-          {m ? (
+          {record.simulated && m ? (
             <>
               <p className="mt-1 flex items-baseline gap-3">
                 <span className="font-mono text-[2.75rem] leading-none">{formatScore(m.score)}</span>
@@ -102,11 +106,15 @@ export function UnderTheHood({
               </table>
             </>
           ) : (
-            <p className="mt-2 text-ui text-mist">Not simulated: the compiler rejected the line.</p>
+            <p className="mt-2 text-ui text-mist">
+              Not simulated: {topDiagnosticMessage(record) ?? "the compiler rejected the line"}.
+            </p>
           )}
         </div>
         <div>
-          <p className="label text-mist">Compiler · how your line met the terrain</p>
+          <p className="label text-mist">
+            Compiler · how {source === "ai" ? "the line" : "your line"} met the terrain
+          </p>
           <DiagnosticList items={compiler} onLocate={onLocate} />
           <p className="label mt-6 text-mist">Impacts · what the flood did</p>
           <DiagnosticList items={impacts} onLocate={onLocate} />
