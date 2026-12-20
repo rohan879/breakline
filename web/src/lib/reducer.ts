@@ -72,7 +72,10 @@ function isBaselineRun(record: RunRecord, baselineRunId?: string): boolean {
 
 // Same rule as EVALUATION §4: screen-window run.completed with simulated=true,
 // excluding b-nothing, v-* and duplicates (duplicates have simulated=false).
-function countsAsSimulation(record: RunRecord, baselineRunId?: string): boolean {
+export function countsAsSimulation(
+  record: RunRecord,
+  baselineRunId?: string,
+): boolean {
   return (
     record.simulated &&
     record.window === "screen" &&
