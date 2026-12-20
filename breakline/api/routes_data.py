@@ -11,30 +11,11 @@ from pydantic import TypeAdapter
 
 from breakline.config import get_settings
 from breakline.contracts import DataIndex, SessionInfo, SiteSummary
+from breakline.session.index import build_index, site_summary
 from breakline.sites.sitepack import SITEPACKS_ROOT
 
 router = APIRouter(prefix="/api/data")
 _SESSION = TypeAdapter(SessionInfo)
-
-
-def _validation(site_id: str) -> tuple[float | None, bool]:
-    path = (
-        Path(__file__).resolve().parents[2]
-        / "bench"
-        / "results"
-        / f"validation_{site_id}.json"
-    )
-    if not path.is_file():
-        return None, False
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None, False
-    primary = data.get("primary_event")
-    events = data.get("windows", {}).get("full", {}).get("events", [])
-    event = next((item for item in events if item.get("event_id") == primary), None)
-    csi = event.get("csi") if event else None
-    return csi, csi is not None and csi >= 0.60
 
 
 @router.get("/index.json")
@@ -45,19 +26,12 @@ async def index() -> DataIndex:
             manifest = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
+        if not isinstance(manifest, dict):
+            continue
         site_id = manifest.get("site_id")
         if not site_id:
             continue
-        csi, validated = _validation(site_id)
-        sites.append(
-            SiteSummary(
-                site_id=site_id,
-                name=manifest.get("name", site_id),
-                river=manifest.get("river", ""),
-                validated=validated,
-                csi=csi,
-            )
-        )
+        sites.append(site_summary(site_id, manifest))
 
     sessions = []
     sessions_root = get_settings().data_dir / "sessions"
@@ -66,8 +40,7 @@ async def index() -> DataIndex:
             sessions.append(_SESSION.validate_json(path.read_bytes()))
         except Exception:
             continue
-    sessions.sort(key=lambda item: (item.created_utc, item.session_id))
-    return DataIndex(sites=sites, sessions=sessions)
+    return build_index(sites, sessions)
 
 
 @router.get("/{path:path}")

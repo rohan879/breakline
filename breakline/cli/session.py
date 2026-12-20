@@ -9,10 +9,10 @@ import typer
 import uvicorn
 
 from breakline.ai.clients import ConfigError, require_provider_key
-from breakline.cli._common import not_implemented
 from breakline.config import get_settings
 from breakline.contracts import ArmConfig, Brief, SessionInfo, SessionRequest
 from breakline.session.arms import resolve_arm
+from breakline.session.export import ExportError, export_replays
 from breakline.session.loop import run_session
 
 session_app = typer.Typer(help="AI session commands.")
@@ -63,4 +63,23 @@ def export(
     title: str = typer.Option("", "--title", help="Replay title."),
 ) -> None:
     """Build replay bundles."""
-    not_implemented()
+    settings = get_settings()
+    try:
+        result = export_replays(
+            session_ids,
+            dest,
+            title=title,
+            sessions_root=settings.data_dir / "sessions",
+        )
+    except (ExportError, OSError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    for warning in result.warnings:
+        typer.echo(f"Warning: {warning}", err=True)
+    for session_id in result.sessions:
+        typer.echo(f"exported session: {session_id}")
+    for site_id in result.sites:
+        typer.echo(f"exported site: {site_id}")
+    typer.echo(
+        f"replay bundle: {result.dest} ({result.total_bytes / (1024 * 1024):.1f} MB)"
+    )

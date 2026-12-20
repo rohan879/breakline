@@ -1,4 +1,4 @@
-"""Tests for the CLI stub surface."""
+"""Tests for the CLI surface."""
 
 from __future__ import annotations
 
@@ -39,17 +39,11 @@ def test_help_lists_all_commands() -> None:
         assert command in result.output
 
 
-@pytest.mark.parametrize(
-    "args",
-    [
-        ["export", "session-1"],
-    ],
-)
-def test_every_command_is_a_stub(args: list[str]) -> None:
-    result = runner.invoke(app, args)
-
-    assert result.exit_code == 2, result.output
-    assert "not implemented" in result.output
+@pytest.mark.parametrize("args", [["export"], ["bench", "run"], ["bench", "report"]])
+def test_export_and_bench_commands_are_available(args: list[str]) -> None:
+    result = runner.invoke(app, [*args, "--help"])
+    assert result.exit_code == 0, result.output
+    assert "Usage" in result.output
 
 
 def test_serve_starts_the_api(monkeypatch):
