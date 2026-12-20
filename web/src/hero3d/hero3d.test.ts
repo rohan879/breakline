@@ -16,6 +16,9 @@ import {
   blendDepths,
   frameBlend,
   hiddenWaterZ,
+  RAMP_ALPHA_DEEP,
+  RAMP_ALPHA_SHALLOW,
+  rampAlpha,
   rampColor,
   waterVertexZ,
 } from "./water";
@@ -175,6 +178,14 @@ describe("water (WEB §7)", () => {
     expect(hex(rampColor(0))).toBe("9ecae1");
     expect(hex(rampColor(3))).toBe("08306b");
     expect(hex(rampColor(12.75))).toBe("08306b");
+  });
+
+  it("ramps opacity from shallow to deep, clamped at the ends", () => {
+    expect(rampAlpha(0)).toBe(RAMP_ALPHA_SHALLOW);
+    expect(rampAlpha(0.05)).toBe(RAMP_ALPHA_SHALLOW);
+    expect(rampAlpha(12.75)).toBe(RAMP_ALPHA_DEEP);
+    expect(rampAlpha(1.5)).toBeCloseTo((RAMP_ALPHA_SHALLOW + RAMP_ALPHA_DEEP) / 2);
+    expect(RAMP_ALPHA_SHALLOW).toBeLessThan(RAMP_ALPHA_DEEP);
   });
 });
 

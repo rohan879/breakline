@@ -11,6 +11,9 @@ export const RAMP_SHALLOW = "#9ecae1";
 export const RAMP_DEEP = "#08306b";
 export const RAMP_MIN_M = 0.05;
 export const RAMP_MAX_M = 3;
+/** Water opacity at the ramp ends: shallow water lets the terrain show through. */
+export const RAMP_ALPHA_SHALLOW = 0.5;
+export const RAMP_ALPHA_DEEP = 0.9;
 
 export interface FrameBlend {
   i0: number;
@@ -109,12 +112,13 @@ function hexToRgb(hex: string): [number, number, number] {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
+function rampT(h: number): number {
+  return Math.min(Math.max((h - RAMP_MIN_M) / (RAMP_MAX_M - RAMP_MIN_M), 0), 1);
+}
+
 /** sRGB ramp colour (components 0–1) for depth `h`, clamped to the ramp ends. */
 export function rampColor(h: number): [number, number, number] {
-  const t = Math.min(
-    Math.max((h - RAMP_MIN_M) / (RAMP_MAX_M - RAMP_MIN_M), 0),
-    1,
-  );
+  const t = rampT(h);
   const a = hexToRgb(RAMP_SHALLOW);
   const b = hexToRgb(RAMP_DEEP);
   return [
@@ -122,4 +126,10 @@ export function rampColor(h: number): [number, number, number] {
     a[1] + (b[1] - a[1]) * t,
     a[2] + (b[2] - a[2]) * t,
   ];
+}
+
+/** Opacity for depth `h`: shallow water is more transparent, deep water more opaque. */
+export function rampAlpha(h: number): number {
+  const t = rampT(h);
+  return RAMP_ALPHA_SHALLOW + (RAMP_ALPHA_DEEP - RAMP_ALPHA_SHALLOW) * t;
 }

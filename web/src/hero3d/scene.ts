@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
@@ -28,6 +29,7 @@ import {
   hiddenWaterZ,
   RAMP_MAX_M,
   RAMP_MIN_M,
+  rampAlpha,
   rampColor,
   waterVertexZ,
 } from "./water";
@@ -46,8 +48,10 @@ const BUILDING_HEIGHT_M = 6;
 const BUILDING_SINK_M = 1;
 const OUTLINE_LIFT_M = 0.5;
 const COLOR = {
-  background: "#0d1117",
-  water: "#1f6feb",
+  skyTop: "#5d8fc9",
+  skyHorizon: "#d8e6f4",
+  fog: "#c9dbec",
+  ground: "#bfc2a3",
   building: "#8b949e",
   flooded: "#f85149",
   protected: "#3fb950",
@@ -56,6 +60,15 @@ const COLOR = {
   outline: "#ffffff",
 } as const;
 const DEFENCE_WIDTH_M = { wall: 2, demountable: 2, embankment: 6 } as const;
+/** Default orbit distance as a fraction of the scene half-width. */
+const VIEW_DISTANCE = 0.55;
+const VIEW_DISTANCE_SCHEME = 0.65;
+/** OrbitControls: 2.0 is one orbit per 30 s; 0.4 is one per 150 s. */
+const AUTO_ORBIT_SPEED = 0.4;
+/** Distance fog, in scene half-widths from the camera. */
+const FOG_NEAR = 1.6;
+const FOG_FAR = 3.6;
+const SHADOW_MAP_SIZE = 2048;
 
 export function cappedPixelRatio(devicePixelRatio: number): number {
   return Math.min(devicePixelRatio > 0 ? devicePixelRatio : 1, MAX_PIXEL_RATIO);
@@ -89,17 +102,36 @@ interface Side {
 }
 
 function linearRampLut(): Float32Array {
-  const lut = new Float32Array(256 * 3);
+  const lut = new Float32Array(256 * 4);
   const color = new THREE.Color();
   for (let i = 0; i < 256; i++) {
     const h = RAMP_MIN_M + ((RAMP_MAX_M - RAMP_MIN_M) * i) / 255;
     const [r, g, b] = rampColor(h);
     color.setRGB(r, g, b, THREE.SRGBColorSpace);
-    lut[i * 3] = color.r;
-    lut[i * 3 + 1] = color.g;
-    lut[i * 3 + 2] = color.b;
+    lut[i * 4] = color.r;
+    lut[i * 4 + 1] = color.g;
+    lut[i * 4 + 2] = color.b;
+    lut[i * 4 + 3] = rampAlpha(h);
   }
   return lut;
+}
+
+/** Vertical sky gradient for `scene.background` (top → horizon). */
+function skyTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 2;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (ctx !== null) {
+    const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    gradient.addColorStop(0, COLOR.skyTop);
+    gradient.addColorStop(1, COLOR.skyHorizon);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 function disposeObject(root: THREE.Object3D): void {
@@ -130,6 +162,8 @@ export class HeroScene {
   private readonly hiddenZ: Float32Array;
   private readonly terrainMaterial: THREE.MeshStandardMaterial;
   private readonly outlineMaterial: LineMaterial;
+  private readonly environment: THREE.Texture;
+  private readonly sky: THREE.CanvasTexture;
   private readonly sides: Side[];
   private readonly resizeObserver: ResizeObserver;
   private readonly curve: THREE.CatmullRomCurve3 | null;
@@ -198,16 +232,45 @@ export class HeroScene {
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(cappedPixelRatio(window.devicePixelRatio));
-    this.renderer.setClearColor(COLOR.background);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.95;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.domElement.style.display = "block";
     this.renderer.domElement.style.width = "100%";
     this.renderer.domElement.style.height = "100%";
     container.appendChild(this.renderer.domElement);
 
-    this.scene.background = new THREE.Color(COLOR.background);
-    this.scene.add(new THREE.HemisphereLight("#dfe8f5", "#30363d", 0.9));
-    const sun = new THREE.DirectionalLight("#ffffff", 1.4);
-    sun.position.set(this.extent, 1.6 * this.extent, 0.6 * this.extent);
+    // Image-based lighting from the standard room environment, then freed.
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const room = new RoomEnvironment();
+    this.environment = pmrem.fromScene(room, 0.04).texture;
+    room.dispose();
+    pmrem.dispose();
+    this.scene.environment = this.environment;
+    this.scene.environmentIntensity = 0.08;
+
+    this.sky = skyTexture();
+    this.scene.background = this.sky;
+    this.scene.fog = new THREE.Fog(
+      COLOR.fog,
+      FOG_NEAR * this.extent,
+      FOG_FAR * this.extent,
+    );
+    this.scene.add(new THREE.HemisphereLight("#e6eefc", "#5b5348", 0.3));
+    const sun = new THREE.DirectionalLight("#fff4e0", 1.8);
+    sun.position.set(0.9 * this.extent, 1.1 * this.extent, 0.7 * this.extent);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+    const reach = this.extent * 1.3;
+    sun.shadow.camera.left = -reach;
+    sun.shadow.camera.right = reach;
+    sun.shadow.camera.top = reach;
+    sun.shadow.camera.bottom = -reach;
+    sun.shadow.camera.near = 0.1;
+    sun.shadow.camera.far = this.extent * 5;
+    sun.shadow.bias = -0.0005;
     this.scene.add(sun);
 
     this.terrainMaterial = new THREE.MeshStandardMaterial({
@@ -215,6 +278,19 @@ export class HeroScene {
       roughness: 1,
       metalness: 0,
     });
+    // Ground plane below the terrain edge so no sky shows under the land.
+    const groundSize = this.extent * 16;
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(groundSize, groundSize),
+      new THREE.MeshStandardMaterial({
+        color: COLOR.ground,
+        roughness: 1,
+        metalness: 0,
+      }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = this.toSceneY(this.lowestEdgeZ());
+    this.scene.add(ground);
     this.outlineMaterial = new LineMaterial({
       color: COLOR.outline,
       linewidth: 2,
@@ -230,12 +306,12 @@ export class HeroScene {
       roughness: 0.8,
     });
     const waterMaterial = new THREE.MeshPhysicalMaterial({
-      color: COLOR.water,
+      color: 0xffffff,
       vertexColors: true,
-      transmission: 0.3,
       roughness: 0.15,
-      opacity: 0.85,
+      metalness: 0,
       transparent: true,
+      depthWrite: false,
     });
     const runs: [HeroRun, HeroRun | null][] = [
       [data.primary, data.primaryReference],
@@ -255,22 +331,22 @@ export class HeroScene {
 
     // Look at the shown scheme's defences when there are any, else the town.
     const schemeDefences = this.sides[this.sides.length - 1]?.defences ?? null;
-    const viewScale = schemeDefences === null ? 1 : 0.5;
     this.focus =
       schemeDefences === null
         ? this.townFocus()
         : new THREE.Box3().setFromObject(schemeDefences).getCenter(new THREE.Vector3());
     this.camera = new THREE.PerspectiveCamera(40, 1, 1, this.extent * 20);
-    // Default oblique view from the south-east (x east, z south).
-    this.camera.position.set(
-      this.focus.x + 0.8 * viewScale * this.extent,
-      this.focus.y + 0.7 * viewScale * this.extent,
-      this.focus.z + 0.9 * viewScale * this.extent,
-    );
+    // Default oblique view from the south-east (x east, z south), close enough
+    // that the town and the shown scheme fill the frame.
+    const distance = (schemeDefences === null ? VIEW_DISTANCE : VIEW_DISTANCE_SCHEME) * this.extent;
+    const direction = new THREE.Vector3(0.8, 0.7, 0.9).normalize();
+    this.camera.position.copy(this.focus).addScaledVector(direction, distance);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.target.copy(this.focus);
     this.controls.enableDamping = true;
     this.controls.maxPolarAngle = Math.PI * 0.48;
+    this.controls.autoRotateSpeed = AUTO_ORBIT_SPEED;
+    this.controls.addEventListener("start", this.stopAutoOrbit);
     this.controls.update();
 
     const window0 = data.primary.window;
@@ -292,6 +368,7 @@ export class HeroScene {
       this.placeCaptureCamera(0);
     } else {
       this.curve = null;
+      this.controls.autoRotate = true;
     }
 
     const canvas = this.renderer.domElement;
@@ -336,9 +413,12 @@ export class HeroScene {
     const canvas = this.renderer.domElement;
     canvas.removeEventListener("webglcontextlost", this.onContextLost);
     canvas.removeEventListener("webglcontextrestored", this.onContextRestored);
+    this.controls.removeEventListener("start", this.stopAutoOrbit);
     this.controls.dispose();
     disposeObject(this.scene);
     this.terrainMaterial.map?.dispose();
+    this.environment.dispose();
+    this.sky.dispose();
     this.renderer.dispose();
     // Free the context now; browsers cap live WebGL contexts (about 16).
     this.renderer.forceContextLoss();
@@ -349,6 +429,26 @@ export class HeroScene {
 
   private toSceneY(zMAod: number): number {
     return (zMAod - this.zRef) * VERTICAL_EXAGGERATION;
+  }
+
+  /** Lowest elevation (m AOD) on the perimeter of the 2 m render grid. */
+  private lowestEdgeZ(): number {
+    const { demRender, manifest } = this.data;
+    const { rows, cols } = manifest.render_grid;
+    let low = Infinity;
+    const take = (r: number, c: number): void => {
+      const z = demRender[r * cols + c]!;
+      if (z < low) low = z;
+    };
+    for (let c = 0; c < cols; c++) {
+      take(0, c);
+      take(rows - 1, c);
+    }
+    for (let r = 0; r < rows; r++) {
+      take(r, 0);
+      take(r, cols - 1);
+    }
+    return low;
   }
 
   /** Terrain mesh from dem_2m.bin downsampled by `factor`, draped with the basemap. */
@@ -386,6 +486,7 @@ export class HeroScene {
       this.terrain.geometry.dispose();
     }
     this.terrain = new THREE.Mesh(geometry, this.terrainMaterial);
+    this.terrain.receiveShadow = true;
     this.terrainRaster = raster;
     this.terrainFactor = factor;
     this.scene.add(this.terrain);
@@ -532,7 +633,8 @@ export class HeroScene {
     for (let k = 0; k < n; k++) normals.setXYZ(k, 0, 1, 0);
     const position = water.getAttribute("position") as THREE.BufferAttribute;
     position.setUsage(THREE.DynamicDrawUsage);
-    const color = new THREE.BufferAttribute(new Float32Array(n * 3), 3);
+    // RGBA: depth ramp colour plus depth-dependent opacity (vertex alphas).
+    const color = new THREE.BufferAttribute(new Float32Array(n * 4), 4);
     color.setUsage(THREE.DynamicDrawUsage);
     water.setAttribute("color", color);
     const waterMesh = new THREE.Mesh(water, waterMaterial);
@@ -580,6 +682,8 @@ export class HeroScene {
     });
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     const buildings = new THREE.Mesh(geometry, buildingMaterial);
+    buildings.castShadow = true;
+    buildings.receiveShadow = true;
     this.scene.add(buildings);
 
     const defences = this.buildDefences(run);
@@ -626,17 +730,18 @@ export class HeroScene {
     boxes.forEach((g) => g.dispose());
     edges.forEach((g) => g.dispose());
     if (boxGeometry !== null) {
-      group.add(
-        new THREE.Mesh(
-          boxGeometry,
-          new THREE.MeshStandardMaterial({
-            color: COLOR.defence,
-            emissive: COLOR.defence,
-            emissiveIntensity: 0.35,
-            roughness: 0.6,
-          }),
-        ),
+      const mesh = new THREE.Mesh(
+        boxGeometry,
+        new THREE.MeshStandardMaterial({
+          color: COLOR.defence,
+          emissive: COLOR.defence,
+          emissiveIntensity: 0.35,
+          roughness: 0.6,
+        }),
       );
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
     }
     if (edgeGeometry !== null) {
       group.add(
@@ -675,10 +780,11 @@ export class HeroScene {
         const h = depth[k]!;
         pos[k * 3 + 1] = this.toSceneY(waterVertexZ(demSim[k]!, h, this.hiddenZ[k]!));
         if (h >= DRAW_DEPTH_M) {
-          const i = Math.min(255, Math.max(0, Math.round((h - RAMP_MIN_M) * scale))) * 3;
-          col[k * 3] = lut[i]!;
-          col[k * 3 + 1] = lut[i + 1]!;
-          col[k * 3 + 2] = lut[i + 2]!;
+          const i = Math.min(255, Math.max(0, Math.round((h - RAMP_MIN_M) * scale))) * 4;
+          col[k * 4] = lut[i]!;
+          col[k * 4 + 1] = lut[i + 1]!;
+          col[k * 4 + 2] = lut[i + 2]!;
+          col[k * 4 + 3] = lut[i + 3]!;
         }
       }
       position.needsUpdate = true;
@@ -809,6 +915,10 @@ export class HeroScene {
       captureState: this.captureState,
     });
   }
+
+  private readonly stopAutoOrbit = (): void => {
+    this.controls.autoRotate = false;
+  };
 
   private readonly onContextLost = (event: Event): void => {
     // preventDefault lets the browser restore the context; three.js re-uploads on restore.
