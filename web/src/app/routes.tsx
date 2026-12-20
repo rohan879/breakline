@@ -1,12 +1,12 @@
 import { createHashRouter } from "react-router-dom";
 
-import { EvidencePage } from "./pages/EvidencePage";
 import { HeroPage } from "./pages/HeroPage";
 import { LandingPage } from "./pages/LandingPage";
 import { NewSessionPage } from "./pages/NewSessionPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { RacePage } from "./pages/RacePage";
 import { SessionPage } from "./pages/SessionPage";
+import { EvidencePage } from "../evidence/EvidencePage";
 import { Shell } from "./Shell";
 
 export const router = createHashRouter([
