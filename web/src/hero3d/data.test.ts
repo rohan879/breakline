@@ -39,6 +39,9 @@ function fakeSource(records: RunRecord[], framesCalls: unknown[][]): DataSource 
         yield { seq, t: seq, type: "run.completed", round: 1, record: r } as SessionEvent;
       }
     },
+    eventsText: async () => {
+      throw new Error("unused");
+    },
     frames: async (...args: unknown[]) => {
       framesCalls.push(args);
       return frames;

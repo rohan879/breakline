@@ -49,26 +49,3 @@ export function showcaseSessions(index: DataIndex): SessionInfo[] {
       return a.session_id < b.session_id ? 1 : -1;
     });
 }
-
-const RACE_TOKEN = /race:(\S+)/;
-
-/** The exported race pair: two sessions whose title contains the same `race:<pair>` token (WEB §4.5). */
-export function racePair(index: DataIndex): { a: string; b: string } | null {
-  const byToken = new Map<string, string[]>();
-  for (const session of index.sessions) {
-    const token = RACE_TOKEN.exec(session.title ?? "")?.[1];
-    if (token === undefined) {
-      continue;
-    }
-    const ids = byToken.get(token) ?? [];
-    ids.push(session.session_id);
-    byToken.set(token, ids);
-  }
-  for (const ids of byToken.values()) {
-    const [a, b] = ids;
-    if (a !== undefined && b !== undefined) {
-      return { a, b };
-    }
-  }
-  return null;
-}

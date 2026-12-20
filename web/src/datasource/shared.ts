@@ -19,6 +19,19 @@ export async function fetchJson<T>(
   return (await response.json()) as T;
 }
 
+export async function fetchText(
+  url: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const response = await fetch(url, signal ? { signal } : undefined);
+  if (!response.ok) {
+    throw new Error(
+      `GET ${url} failed: ${response.status} ${response.statusText}`,
+    );
+  }
+  return response.text();
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly detail: string;

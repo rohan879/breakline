@@ -5,7 +5,7 @@ import type {
   SessionInfo,
   SiteManifest,
 } from "../contracts";
-import { abortError, createFramesLoader, fetchJson } from "./shared";
+import { abortError, createFramesLoader, fetchJson, fetchText } from "./shared";
 import type { DataSource } from "./types";
 
 export const REPLAY_BASE = "./replays";
@@ -88,6 +88,8 @@ export function createReplaySource(base: string = REPLAY_BASE): DataSource {
     session: (sessionId) =>
       fetchJson<SessionInfo>(`${base}/sessions/${sessionId}/session.json`),
     events: (sessionId, opts) => replayEvents(base, sessionId, opts),
+    eventsText: (sessionId, signal) =>
+      fetchText(`${base}/sessions/${sessionId}/events.jsonl`, signal),
     frames,
   };
 }

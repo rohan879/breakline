@@ -25,6 +25,8 @@ export interface DataSource {
     sessionId: string,
     opts: { speed: number; signal: AbortSignal },
   ): AsyncIterable<SessionEvent>;
+  /** Raw `events.jsonl` text, unpaced; for views that drive their own clock (race). */
+  eventsText(sessionId: string, signal?: AbortSignal): Promise<string>;
   /**
    * Cached (LRU of 64 runs). `framesPath` is the data-tree-relative path from
    * `RunRecord.frames_file`, used for adhoc runs.

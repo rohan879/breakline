@@ -76,6 +76,7 @@ function fakeSource(
     event: () => Promise.reject(new Error("unused")),
     session: () => Promise.resolve(INFO),
     events: async function* () {},
+    eventsText: () => Promise.reject(new Error("unused")),
     frames: () => Promise.reject(new Error("unused")),
     health:
       opts.health === null

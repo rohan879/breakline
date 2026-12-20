@@ -14,6 +14,7 @@ import {
   abortError,
   createFramesLoader,
   fetchJson,
+  fetchText,
   postJson,
 } from "./shared";
 import type { DataSource } from "./types";
@@ -129,6 +130,8 @@ export function createLiveSource(): DataSource {
       ),
     // The live stream is not paced: speed is ignored.
     events: (sessionId, { signal }) => liveEvents(sessionId, signal),
+    eventsText: (sessionId, signal) =>
+      fetchText(`${LIVE_DATA_BASE}/sessions/${sessionId}/events.jsonl`, signal),
     frames,
     health: () => fetchJson<Health>(`${API_BASE}/health`),
     startSession: (req: SessionRequest) =>

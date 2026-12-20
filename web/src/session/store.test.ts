@@ -68,6 +68,7 @@ function fakeSource(
         yield events[i]!;
       }
     },
+    eventsText: () => Promise.reject(new Error("unused")),
     frames: () => Promise.reject(new Error("unused")),
   };
   return { source, speeds };

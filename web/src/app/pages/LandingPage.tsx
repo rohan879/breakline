@@ -3,11 +3,11 @@ import { Link } from "react-router-dom";
 
 import type { DataIndex, SessionInfo, SiteSummary } from "../../contracts";
 import { dataSource } from "../../datasource";
+import { racePair, racePath } from "../../race/model";
 import {
   armLabel,
   csiLabel,
   formatUtcDate,
-  racePair,
   sessionTitle,
   showcaseSessions,
   siteName,
@@ -189,9 +189,7 @@ export function LandingPage() {
             n={3}
             title="Race"
             text="Two sessions replay side by side against one target score."
-            to={
-              pair !== null ? `/race?a=${pair.a}&b=${pair.b}` : "/race"
-            }
+            to={pair !== null ? racePath(pair) : "/race"}
             cta="Race"
           />
           <StoryStep

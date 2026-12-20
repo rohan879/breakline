@@ -112,6 +112,7 @@ function fakeSource(
     event: unused,
     session: unused,
     frames: unused,
+    eventsText: unused,
     events: async function* (sessionId, opts) {
       const spec = streams[sessionId] ?? {};
       stats.active++;
