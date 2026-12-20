@@ -1,0 +1,32 @@
+{
+  "session_id": "tiny-fixture",
+  "created_utc": "2026-12-17T10:07:05.227816Z",
+  "site_id": "tiny",
+  "brief": {
+    "site_id": "tiny",
+    "event_id": "synth",
+    "climate_uplift_pct": 0.0,
+    "budget_gbp": 2000000.0,
+    "priority_areas": [
+      "east"
+    ],
+    "max_new_flooded_properties": 0,
+    "max_downstream_rise_m": 0.05,
+    "notes": ""
+  },
+  "arm": {
+    "arm_id": "fixture",
+    "provider": "none",
+    "proposer_model": null,
+    "feedback": false,
+    "escalation": false,
+    "max_session_usd": 0.0,
+    "rounds": 1,
+    "strategists": 1,
+    "schemes_per_call": 4,
+    "verify_top": 1,
+    "seed": 0
+  },
+  "status": "completed",
+  "title": "Tiny development fixture"
+}

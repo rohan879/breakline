@@ -2,6 +2,7 @@ import type {
   Escalated,
   LlmCall,
   RunRecord,
+  Scheme,
   SessionEvent,
   SessionInfo,
   SessionTotals,
@@ -16,6 +17,8 @@ export interface SessionRound {
   llmS?: number;
   simS?: number;
   calls: Record<string, LlmCall | null>;
+  /** Parsed schemes per strategist, in proposal order (one run each). */
+  proposed: Record<string, Scheme[]>;
   runIds: string[];
 }
 
@@ -104,7 +107,13 @@ export function reduce(state: SessionView, ev: SessionEvent): SessionView {
         ...state,
         rounds: [
           ...state.rounds,
-          { round: ev.round, startedT: ev.t, calls: {}, runIds: [] },
+          {
+            round: ev.round,
+            startedT: ev.t,
+            calls: {},
+            proposed: {},
+            runIds: [],
+          },
         ],
       };
 
@@ -118,6 +127,7 @@ export function reduce(state: SessionView, ev: SessionEvent): SessionView {
               round: ev.round,
               startedT: ev.t,
               calls: {} as Record<string, LlmCall | null>,
+              proposed: {} as Record<string, Scheme[]>,
               runIds: [] as string[],
             },
           ];
@@ -126,6 +136,10 @@ export function reduce(state: SessionView, ev: SessionEvent): SessionView {
         rounds: updateRound(baseRounds, ev.round, (round) => ({
           ...round,
           calls: { ...round.calls, [ev.strategist]: ev.call },
+          proposed: {
+            ...round.proposed,
+            [ev.strategist]: ev.schemes,
+          },
         })),
       };
     }

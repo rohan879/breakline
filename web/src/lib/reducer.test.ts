@@ -1,8 +1,22 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 import type { SessionEvent } from "../contracts";
 import { sessionA, sessionB } from "./__fixtures__/handwritten";
 import { initialSessionView, reduce, reduceAll } from "./reducer";
+
+function loadRecordedFixture(): SessionEvent[] {
+  const path = fileURLToPath(
+    new URL("./__fixtures__/tiny-fixture/events.jsonl", import.meta.url),
+  );
+  const text: string = readFileSync(path, "utf8");
+  return text
+    .split("\n")
+    .filter((line: string) => line.trim() !== "")
+    .map((line: string) => JSON.parse(line) as SessionEvent);
+}
 
 function deepFreeze<T>(value: T): T {
   if (value !== null && typeof value === "object") {
@@ -192,6 +206,80 @@ describe("session reducer", () => {
       expect(view).not.toBe(previous);
     }
     expect(JSON.stringify(start)).toBe(snapshot);
+  });
+
+  it("reduces the recorded tiny fixture (P1-D2)", () => {
+    const view = reduceAll(loadRecordedFixture());
+
+    expect(view.info?.session_id).toBe("tiny-fixture");
+    expect(view.info?.site_id).toBe("tiny");
+    expect(view.status).toBe("completed");
+
+    expect(view.rounds).toHaveLength(1);
+    expect(view.rounds[0]?.round).toBe(1);
+    expect(view.rounds[0]?.startedT).toBeCloseTo(0.442003, 6);
+    expect(view.rounds[0]?.endedT).toBeCloseTo(0.980974, 6);
+    expect(view.rounds[0]?.llmS).toBe(0);
+    expect(view.rounds[0]?.simS).toBeCloseTo(1.542172722, 6);
+    expect(view.rounds[0]?.calls).toEqual({ fixture: null });
+    expect(view.rounds[0]?.runIds).toEqual([
+      "outside-wall",
+      "east-wall",
+      "east-embankment",
+      "west-wall",
+    ]);
+
+    expect(Object.keys(view.runs).sort()).toEqual([
+      "b-nothing",
+      "east-embankment",
+      "east-wall",
+      "outside-wall",
+      "v-b-nothing",
+      "v-west-wall",
+      "west-wall",
+    ]);
+    expect(view.runs["b-nothing"]?.t).toBeCloseTo(0.4419, 6);
+    expect(view.runs["b-nothing"]?.round).toBeNull();
+    expect(view.runs["outside-wall"]).toMatchObject({
+      simulated: false,
+      round: 1,
+      frames_file: null,
+    });
+    expect(view.runs["outside-wall"]?.metrics).toBeNull();
+    expect(view.runs["east-wall"]?.frames_file).toBe("runs/east-wall.blf.gz");
+    expect(view.runs["v-b-nothing"]).toMatchObject({
+      round: null,
+      window: "full",
+    });
+    expect(view.runs["v-west-wall"]).toMatchObject({
+      round: null,
+      window: "full",
+    });
+    expect(view.baselineRunId).toBe("b-nothing");
+
+    // Only simulated screen runs count: the outside-domain run is not
+    // simulated, and b-nothing and v-* are excluded (WEB §3, EVALUATION §4).
+    expect(view.best).toHaveLength(2);
+    expect(view.best[0]).toMatchObject({ sims: 1, score: -0.21, runId: "east-wall" });
+    expect(view.best[0]?.t).toBeCloseTo(0.969654, 6);
+    expect(view.best[1]).toMatchObject({
+      sims: 3,
+      score: -0.035,
+      runId: "west-wall",
+    });
+    expect(view.best[1]?.t).toBeCloseTo(0.980171, 6);
+
+    expect(view.escalations).toEqual([]);
+    expect(view.verified).toEqual(["v-b-nothing", "v-west-wall"]);
+    expect(view.shortlist).toEqual(["v-west-wall"]);
+    expect(view.totals).toMatchObject({
+      runs: 7,
+      rounds: 1,
+      llm_calls: 0,
+      sim_s: 3.729299240000728,
+    });
+    expect(view.memo).toBeNull();
+    expect(view.error).toBeUndefined();
   });
 
   it("appends a best point only when a feasible run beats the current best", () => {

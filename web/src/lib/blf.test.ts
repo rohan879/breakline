@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 import type { FrameHeader } from "../contracts";
@@ -85,4 +88,41 @@ describe("decodeBlf", () => {
       /length mismatch/,
     );
   });
+
+  it("matches the golden vector sample.expected.json (WEB §2)", async () => {
+    const blfPath = fileURLToPath(
+      new URL("./__fixtures__/sample.blf.gz", import.meta.url),
+    );
+    const expectedPath = fileURLToPath(
+      new URL("./__fixtures__/sample.expected.json", import.meta.url),
+    );
+    const expected = JSON.parse(readFileSync(expectedPath, "utf8")) as {
+      header: FrameHeader;
+      frame_sums: number[];
+      max_depth_sum: number;
+      footprint_sum: number;
+      samples: { frame: number; row: number; col: number; value: number }[];
+    };
+
+    const decoded = await decodeBlf(readFileSync(blfPath));
+
+    expect(decoded.header).toEqual(expected.header);
+    expect(decoded.frames).toHaveLength(expected.header.n_frames);
+    expect(decoded.frames.map(sumBytes)).toEqual(expected.frame_sums);
+    expect(sumBytes(decoded.max)).toBe(expected.max_depth_sum);
+    expect(sumBytes(decoded.footprint)).toBe(expected.footprint_sum);
+    for (const sample of expected.samples) {
+      const frame = decoded.frames[sample.frame]!;
+      const index = sample.row * expected.header.cols + sample.col;
+      expect(frame[index]).toBe(sample.value);
+    }
+  });
 });
+
+function sumBytes(bytes: Uint8Array): number {
+  let total = 0;
+  for (const value of bytes) {
+    total += value;
+  }
+  return total;
+}

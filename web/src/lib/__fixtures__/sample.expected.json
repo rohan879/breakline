@@ -1,0 +1,55 @@
+{
+  "header": {
+    "rows": 40,
+    "cols": 60,
+    "dx": 8.0,
+    "x0": 0.0,
+    "y_top": 320.0,
+    "n_frames": 3,
+    "frame_times_s": [
+      7200.0,
+      14400.0,
+      21600.0
+    ],
+    "depth_step_m": 0.05
+  },
+  "frame_sums": [
+    16936,
+    31878,
+    31958
+  ],
+  "max_depth_sum": 42178,
+  "footprint_sum": 9,
+  "samples": [
+    {
+      "frame": 0,
+      "row": 10,
+      "col": 30,
+      "value": 67
+    },
+    {
+      "frame": 0,
+      "row": 30,
+      "col": 30,
+      "value": 66
+    },
+    {
+      "frame": 1,
+      "row": 10,
+      "col": 30,
+      "value": 84
+    },
+    {
+      "frame": 2,
+      "row": 35,
+      "col": 30,
+      "value": 84
+    },
+    {
+      "frame": 2,
+      "row": 39,
+      "col": 59,
+      "value": 0
+    }
+  ]
+}
