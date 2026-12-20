@@ -5,6 +5,7 @@ import {
   armLabel,
   csiLabel,
   formatUtcDate,
+  racePair,
   sessionTitle,
   showcaseSessions,
   validationLabel,
@@ -105,5 +106,35 @@ describe("landing helpers", () => {
       "new",
       "old",
     ]);
+  });
+
+  it("finds the race pair from sessions titled race:<pair>", () => {
+    const index: DataIndex = {
+      sites: [site()],
+      sessions: [
+        session({ session_id: "solo", title: "race:b1" }),
+        session({ session_id: "x", title: "B1 showcase" }),
+        session({ session_id: "fast", title: "race:b1" }),
+        session({ session_id: "slow", title: "race:b1" }),
+      ],
+    };
+    expect(racePair(index)).toEqual({ a: "solo", b: "fast" });
+    expect(
+      racePair({ sites: [site()], sessions: [session({ title: "race:b1" })] }),
+    ).toBeNull();
+    expect(racePair({ sites: [site()], sessions: [] })).toBeNull();
+  });
+
+  it("groups race sessions by the race:<pair> token inside different titles", () => {
+    const index: DataIndex = {
+      sites: [site()],
+      sessions: [
+        session({ session_id: "x", title: "B1 showcase" }),
+        session({ session_id: "fast", title: "race:b1 ULTRA-FAST" }),
+        session({ session_id: "other", title: "race:b2 standard" }),
+        session({ session_id: "slow", title: "B1 race:b1 standard" }),
+      ],
+    };
+    expect(racePair(index)).toEqual({ a: "fast", b: "slow" });
   });
 });

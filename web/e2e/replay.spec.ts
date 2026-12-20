@@ -24,6 +24,22 @@ test("replay site plays the first showcase session with no backend", async ({
     page.getByRole("heading", { name: "Breakline" }),
   ).toBeVisible();
 
+  const story = page.getByTestId("story-step");
+  await expect(story).toHaveCount(4);
+  await expect(story.nth(0)).toContainText("Flood replay");
+  await expect(story.nth(1)).toContainText("Search");
+  await expect(story.nth(2)).toContainText("Race");
+  await expect(story.nth(3)).toContainText("Evidence");
+
+  const footer = page.getByRole("contentinfo");
+  await expect(footer).toContainText(
+    "Contains Environment Agency information © Environment Agency and/or database right",
+  );
+  await expect(footer).toContainText(
+    "Contains OS data © Crown copyright and database right 2026",
+  );
+  await expect(footer).toContainText("Not for design or certification");
+
   const firstSession = page.getByTestId("showcase-session").first();
   await expect(firstSession).toBeVisible();
   await firstSession.getByRole("link").first().click();

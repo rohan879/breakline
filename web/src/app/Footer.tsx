@@ -1,11 +1,35 @@
+import { useEffect, useState } from "react";
+
 import { DISCLAIMER } from "../content/disclaimer";
+import { dataSource } from "../datasource";
+import { loadAttribution } from "./attribution";
 
 export function Footer() {
+  const [lines, setLines] = useState<string[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadAttribution(dataSource)
+      .then((loaded) => {
+        if (!cancelled) {
+          setLines(loaded);
+        }
+      })
+      .catch(() => {
+        // Attribution stays at the placeholder if the index cannot be read.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <footer className="border-t border-panel px-6 py-3 text-xs text-muted">
       <p>{DISCLAIMER}</p>
       <p aria-label="Attribution" className="mt-1">
-        Attribution: —
+        {lines.length === 0
+          ? "Attribution: —"
+          : `Attribution: ${lines.join(" · ")}`}
       </p>
     </footer>
   );

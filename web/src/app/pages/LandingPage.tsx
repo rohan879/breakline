@@ -7,6 +7,7 @@ import {
   armLabel,
   csiLabel,
   formatUtcDate,
+  racePair,
   sessionTitle,
   showcaseSessions,
   siteName,
@@ -145,6 +146,8 @@ export function LandingPage() {
 
   const sessions = showcaseSessions(index);
   const firstSession = sessions[0];
+  const firstSite = index.sites[0];
+  const pair = racePair(index);
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 p-8">
@@ -155,6 +158,51 @@ export function LandingPage() {
           real UK floods.
         </p>
       </header>
+
+      <Panel label="The story">
+        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StoryStep
+            n={1}
+            title="Flood replay"
+            text="Watch the recorded flood move over the 3D terrain and buildings."
+            to={
+              firstSession !== undefined
+                ? `/hero/${firstSession.session_id}`
+                : null
+            }
+            cta="3D flood replay"
+          />
+          <StoryStep
+            n={2}
+            title="Search"
+            text="See the AI propose defences round by round and the simulator score each one."
+            to={
+              firstSession !== undefined
+                ? `/s/${firstSession.session_id}`
+                : firstSite !== undefined
+                  ? `/new/${firstSite.site_id}`
+                  : null
+            }
+            cta={firstSession !== undefined ? "Open session" : "Start a session"}
+          />
+          <StoryStep
+            n={3}
+            title="Race"
+            text="Two sessions replay side by side against one target score."
+            to={
+              pair !== null ? `/race?a=${pair.a}&b=${pair.b}` : "/race"
+            }
+            cta="Race"
+          />
+          <StoryStep
+            n={4}
+            title="Evidence"
+            text="Measured results, with their sources and limits."
+            to="/evidence"
+            cta="Evidence"
+          />
+        </ol>
+      </Panel>
 
       <Panel label="Sites">
         {index.sites.length === 0 ? (
@@ -183,31 +231,39 @@ export function LandingPage() {
           </div>
         )}
       </Panel>
-
-      <Panel label="Explore">
-        <div className="flex flex-wrap gap-4 text-xs">
-          {firstSession !== undefined && (
-            <Link
-              to={`/hero/${firstSession.session_id}`}
-              className="text-text underline-offset-2 hover:underline"
-            >
-              3D flood replay
-            </Link>
-          )}
-          <Link
-            to="/race"
-            className="text-text underline-offset-2 hover:underline"
-          >
-            Race
-          </Link>
-          <Link
-            to="/evidence"
-            className="text-text underline-offset-2 hover:underline"
-          >
-            Evidence
-          </Link>
-        </div>
-      </Panel>
     </div>
+  );
+}
+
+function StoryStep({
+  n,
+  title,
+  text,
+  to,
+  cta,
+}: {
+  n: number;
+  title: string;
+  text: string;
+  to: string | null;
+  cta: string;
+}) {
+  return (
+    <li data-testid="story-step" className="flex flex-col gap-1 text-xs">
+      <span className="text-muted">
+        {n} · {title}
+      </span>
+      <span className="text-text">{text}</span>
+      {to !== null ? (
+        <Link
+          to={to}
+          className="mt-1 text-text underline-offset-2 hover:underline"
+        >
+          {cta} →
+        </Link>
+      ) : (
+        <span className="mt-1 text-muted">Not exported yet</span>
+      )}
+    </li>
   );
 }
