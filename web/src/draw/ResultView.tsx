@@ -74,7 +74,8 @@ function Lens({
   const right = p.x + Math.abs(dx) < W - 340 && (p.x < W * 0.55 || p.x - Math.abs(dx) < 640);
   dx = right ? Math.abs(dx) : -Math.abs(dx);
   const bx = right ? Math.max(p.x + dx, 640) : Math.max(p.x + dx, 980);
-  const by = Math.min(Math.max(p.y + dy, 150), window.innerHeight - 200);
+  // Stay clear of the compare labels above and the timeline below.
+  const by = Math.min(Math.max(p.y + dy, 250), window.innerHeight - 220);
   return (
     <>
       <svg className="pointer-events-none fixed inset-0 h-full w-full" aria-hidden>

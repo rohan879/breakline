@@ -3,13 +3,116 @@ import { formatGbpCompact } from "../lib/format";
 import type { DraftLine, DrawKind } from "./draft";
 import { FREEBOARD_MAX_M, FREEBOARD_MIN_M, freeboardText, isBelowPeak, type LineProfile } from "./profile";
 import { DEFAULT_MAX_NEW_FLOODED } from "./result";
+import { CREST_RAISES_M, formatRaise, templateName, type TemplateLine } from "./templates";
+
+export type SandboxMode = "strengthen" | "draw";
+
+export function ModeSwitch({
+  mode,
+  onChange,
+  disabled,
+}: {
+  mode: SandboxMode;
+  onChange: (mode: SandboxMode) => void;
+  disabled: boolean;
+}) {
+  const options: { value: SandboxMode; label: string }[] = [
+    { value: "strengthen", label: "Strengthen existing defences" },
+    { value: "draw", label: "Draw a new line" },
+  ];
+  return (
+    <div role="tablist" aria-label="How to make your scheme" className="glass-dense flex w-[23rem] gap-1 p-1">
+      {options.map((o) => (
+        <button key={o.value} type="button" role="tab" aria-selected={mode === o.value} disabled={disabled}
+          onClick={() => onChange(o.value)}
+          className={`flex-1 whitespace-nowrap rounded-full px-3 py-1.5 text-label font-semibold tracking-normal normal-case transition-colors ${mode === o.value ? "bg-paper text-abyss" : "text-paper hover:bg-white/5"}`}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The default mode: the site's existing EA defences drawn on the stage. Click
+ * a line (or its row) to include it; each included line has a raise slider in
+ * the contract's 0–0.5 m, 0.1 m steps.
+ */
+export function StrengthenPanel({
+  templates,
+  areas,
+  selection,
+  onToggle,
+  onRaise,
+  disabled,
+}: {
+  templates: readonly TemplateLine[];
+  areas: readonly AreaInfo[];
+  selection: Readonly<Record<string, number>>;
+  onToggle: (id: string) => void;
+  onRaise: (id: string, raiseM: number) => void;
+  disabled: boolean;
+}) {
+  const chosen = templates.filter((t) => selection[t.id] !== undefined);
+  return (
+    <section aria-label="Existing defences" className="glass-dense w-[23rem] p-4">
+      <h2 className="label text-mist">Existing defences · click a line to include it</h2>
+      <ul className="mt-1 divide-y divide-glass-edge">
+        {templates.map((t) => {
+          const raise = selection[t.id];
+          const on = raise !== undefined;
+          const name = templateName(t.id, areas);
+          const crest =
+            t.crestMinM === t.crestMaxM
+              ? `${t.crestMaxM.toFixed(1)} m AOD`
+              : `${t.crestMinM.toFixed(1)}–${t.crestMaxM.toFixed(1)} m AOD`;
+          return (
+            <li key={t.id} className="py-1.5">
+              <button type="button" aria-pressed={on} disabled={disabled} onClick={() => onToggle(t.id)}
+                className="flex w-full items-start gap-2.5 text-left text-ui">
+                <span aria-hidden
+                  className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-sm border ${on ? "border-defence bg-defence text-abyss" : "border-mist/50"}`}>
+                  {on ? "✓" : ""}
+                </span>
+                <span className="flex-1">
+                  <span className={`block font-semibold ${on ? "text-paper" : "text-mist"}`}>{name}</span>
+                  <span className="block text-label text-mist">
+                    as built {crest} · {Math.round(t.lengthM)} m
+                  </span>
+                </span>
+              </button>
+              {on && (
+                <div className="ml-7 mt-2">
+                  <label className="flex justify-between text-label text-mist" htmlFor={`raise-${t.id}`}>
+                    <span>Raise</span>
+                    <span className="font-semibold text-defence">{formatRaise(raise)}</span>
+                  </label>
+                  <input id={`raise-${t.id}`} type="range" min={CREST_RAISES_M[0]} max={CREST_RAISES_M.at(-1)}
+                    step={0.1} value={raise} disabled={disabled}
+                    aria-valuetext={`${formatRaise(raise)} above as built`}
+                    onChange={(e) => onRaise(t.id, Number(e.target.value))}
+                    className="w-full accent-defence" />
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-2 border-t border-glass-edge pt-1.5 text-label text-mist">
+        {chosen.length === 0
+          ? "Nothing selected yet. Raising a defence only helps if the brief's other rules still hold."
+          : `${chosen.length} ${chosen.length === 1 ? "defence" : "defences"} raised ${formatRaise(Math.min(...chosen.map((t) => selection[t.id]!)))}${Math.min(...chosen.map((t) => selection[t.id]!)) === Math.max(...chosen.map((t) => selection[t.id]!)) ? "" : `–${formatRaise(Math.max(...chosen.map((t) => selection[t.id]!)))}`} above as built.`}
+      </p>
+    </section>
+  );
+}
 
 export function ChapterHeading({ eyebrow, title, lead }: { eyebrow: string; title: string; lead?: string }) {
   return (
     <div className="max-w-[56rem] animate-condense">
       <p className="label text-mist">{eyebrow}</p>
-      <h1 className="mt-3 font-display text-chapter text-paper">{title}</h1>
-      {lead && <p className="mt-4 max-w-[38rem] text-lead text-paper/90">{lead}</p>}
+      <h1 className="mt-2 font-display text-chapter text-paper">{title}</h1>
+      {lead && <p className="mt-2 max-w-[38rem] text-lead text-paper/90">{lead}</p>}
     </div>
   );
 }
@@ -19,31 +122,31 @@ export function BriefCard({ brief, areas }: { brief: Brief; areas: readonly Area
   const maxNew = brief.max_new_flooded_properties ?? DEFAULT_MAX_NEW_FLOODED;
   const priority = areas.filter((a) => brief.priority_areas?.includes(a.id));
   return (
-    <section aria-label="The brief" className="glass-dense w-[23rem] p-5">
+    <section aria-label="The brief" className="glass-dense w-[23rem] p-4">
       <h2 className="label text-mist">The brief · your line must meet it</h2>
-      <ul className="mt-2 divide-y divide-glass-edge text-ui">
-        <li className="flex gap-3 py-2">
+      <ul className="mt-1 divide-y divide-glass-edge text-ui">
+        <li className="flex gap-3 py-1.5">
           <span aria-hidden className="w-4 text-lumen">£</span>
           <span>
             <span className="font-semibold text-paper">Budget {formatGbpCompact(brief.budget_gbp)}</span>
-            <span className="block text-mist">screening cost estimate, ±50%</span>
+            <span className="block text-label text-mist">screening cost estimate, ±50%</span>
           </span>
         </li>
-        <li className="flex gap-3 py-2.5">
+        <li className="flex gap-3 py-1.5">
           <span aria-hidden className="w-4 text-lumen">{maxNew}</span>
           <span>
             <span className="font-semibold text-paper">
               {maxNew === 0 ? "No property newly flooded" : `At most ${maxNew} properties newly flooded`}
             </span>
-            <span className="block text-mist">protecting one street must not flood another</span>
+            <span className="block text-label text-mist">protecting one street must not flood another</span>
           </span>
         </li>
         {priority.length > 0 && (
-          <li className="flex gap-3 py-2.5">
+          <li className="flex gap-3 py-1.5">
             <span aria-hidden className="w-4 text-lumen">★</span>
             <span>
               <span className="font-semibold text-paper">Priority areas</span>
-              <span className="block text-mist">{priority.map((a) => a.name).join(" · ")}</span>
+              <span className="block text-label text-mist">{priority.map((a) => a.name).join(" · ")}</span>
             </span>
           </li>
         )}

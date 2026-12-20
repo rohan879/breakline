@@ -6,6 +6,7 @@ import { BASELINE_RUN, isBaselineRun } from "../hero3d/runs";
 import type { XY } from "../stage/types";
 import type { Grid } from "./geometry";
 import type { SandboxBuilding } from "./result";
+import { parseTemplates, type TemplateLine } from "./templates";
 
 export interface SandboxData {
   /** The recorded session whose brief the sandbox checks against (the story's search session). */
@@ -17,6 +18,8 @@ export interface SandboxData {
   dem: Float32Array;
   base: { record: RunRecord; frames: DecodedFrames; hMax: Float32Array };
   buildings: SandboxBuilding[];
+  /** The site's existing EA defence lines (the compiler's template catalogue). */
+  templates: TemplateLine[];
   /** Every run recorded in the session, by run id. */
   records: Map<string, RunRecord>;
 }
@@ -105,10 +108,11 @@ export async function loadSandboxData(
   const baseRecord = records.get(BASELINE_RUN);
   if (!baseRecord) throw new Error(`${session.session_id} has no do-nothing run`);
   const grid = manifest.grid;
-  const [frames, demBuffer, buildingsJson] = await Promise.all([
+  const [frames, demBuffer, buildingsJson, eaJson] = await Promise.all([
     sessionFrames(source, session.session_id, baseRecord),
     fetchOk(source.assetUrl(site, "dem.bin"), signal).then((r) => r.arrayBuffer()),
     fetchOk(source.assetUrl(site, "buildings.geojson"), signal).then((r) => r.json()),
+    fetchOk(source.assetUrl(site, "defences_ea.geojson"), signal).then((r) => r.json()),
   ]);
   return {
     session,
@@ -118,6 +122,7 @@ export async function loadSandboxData(
     dem: readFloat32Grid(demBuffer, grid.rows, grid.cols, "dem.bin"),
     base: { record: baseRecord, frames, hMax: depthOf(frames.max, depthStep(frames)) },
     buildings: parseBuildings(buildingsJson as { features: BuildingFeature[] }),
+    templates: parseTemplates(eaJson as Parameters<typeof parseTemplates>[0]),
     records,
   };
 }

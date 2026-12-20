@@ -6,7 +6,17 @@ import { exampleDescription, exampleOrigin } from "./ReplayExamples";
 import { cellsAlong, lineLength, snapToCell } from "./geometry";
 import { crestFor, freeboardText, isBelowPeak, lineProfile } from "./profile";
 import { draftReducer, emptyDraft, MAX_LINES, type DraftState } from "./draft";
-import { buildRunRequest } from "./request";
+import { buildRunRequest, buildStrengthenRequest } from "./request";
+import {
+  CREST_RAISES_M,
+  distanceToLine,
+  mergeParts,
+  nearestTemplate,
+  orderTemplates,
+  parseTemplates,
+  schemeLabel,
+  templateName,
+} from "./templates";
 import {
   briefFailures,
   clusterBuildings,
@@ -145,6 +155,108 @@ describe("buildRunRequest", () => {
     expect(() =>
       buildRunRequest(BRIEF, [{ line: { id: "L1", kind: "wall", coords: [[0, 0]], freeboardM: 0 }, crestMAod: 1 }], 1),
     ).toThrow();
+  });
+});
+
+describe("existing defences (templates)", () => {
+  // Shapes from sitepacks/bewdley/defences_ea.geojson (severnside_north): 78462 → 164677 (reversed) → 77860.
+  const ea = {
+    features: [
+      { properties: { asset_id: "164677", kind: "wall", crest_m_aod: 23.3, line_id: "severnside_north" },
+        geometry: { type: "MultiLineString" as const, coordinates: [[[378572.3, 275541.6], [378559.1, 275525.7]]] } },
+      { properties: { asset_id: "77860", kind: "demountable", crest_m_aod: 23.3, line_id: "severnside_north" },
+        geometry: { type: "MultiLineString" as const, coordinates: [[[378572.3, 275541.6], [378590, 275520], [378706.1, 275416.4]]] } },
+      { properties: { asset_id: "78462", kind: "wall", crest_m_aod: 23.63, line_id: "severnside_north" },
+        geometry: { type: "MultiLineString" as const, coordinates: [[[378531.1, 275492.9], [378559.1, 275525.7]]] } },
+      { properties: { asset_id: "794671", kind: "demountable", crest_m_aod: 22.9, line_id: null },
+        geometry: { type: "MultiLineString" as const, coordinates: [[[0, 0], [1, 1]]] } },
+    ],
+  };
+  it("merges constituent assets into one connected line in order", () => {
+    expect(mergeParts([[[0, 0], [1, 0]], [[2, 0], [1, 0]], [[2, 0], [3, 0]]])).toEqual([
+      [[0, 0], [1, 0], [2, 0], [3, 0]],
+    ]);
+  });
+  it("groups EA features by line_id and keeps crest range and length", () => {
+    const lines = parseTemplates(ea as unknown as Parameters<typeof parseTemplates>[0]);
+    expect(lines).toHaveLength(1);
+    const line = lines[0]!;
+    expect(line.id).toBe("severnside_north");
+    // One connected chain from one grid end to the other (direction is arbitrary).
+    expect(new Set([line.coords[0]!.join(), line.coords.at(-1)!.join()])).toEqual(
+      new Set(["378531.1,275492.9", "378706.1,275416.4"]),
+    );
+    expect(line.coords).toHaveLength(5);
+    expect(line.crestMinM).toBe(23.3);
+    expect(line.crestMaxM).toBe(23.63);
+    const parts = ea.features.filter((f) => f.properties.line_id !== null).flatMap((f) => f.geometry.coordinates);
+    const expected = parts.reduce(
+      (s, part) => s + part.slice(1).reduce((a, p, i) => a + Math.hypot(p[0]! - part[i]![0]!, p[1]! - part[i]![1]!), 0),
+      0,
+    );
+    expect(line.lengthM).toBeCloseTo(expected, 6);
+  });
+  it("names lines from the manifest areas", () => {
+    const areas = [
+      { id: "severnside_north", name: "Severnside North", building_count: 10, property_count: 58, bank: "right" as const, chainage_m: [0, 1] as [number, number] },
+      { id: "beales_corner", name: "Beales Corner", building_count: 9, property_count: 34, bank: "left" as const, chainage_m: [0, 1] as [number, number] },
+    ];
+    expect(templateName("severnside_north", areas)).toBe("Severnside North");
+    expect(templateName("beales_corner_north", areas)).toBe("Beales Corner North");
+  });
+  it("finds the nearest line to a terrain click within 40 m", () => {
+    const lines = [
+      { id: "a", coords: [[0, 0], [100, 0]] as [number, number][], lengthM: 100, crestMinM: 0, crestMaxM: 0 },
+      { id: "b", coords: [[0, 30], [100, 30]] as [number, number][], lengthM: 100, crestMinM: 0, crestMaxM: 0 },
+    ];
+    expect(distanceToLine([50, 10], lines[0]!.coords)).toBeCloseTo(10, 9);
+    expect(nearestTemplate([50, 10], lines)?.template.id).toBe("a");
+    expect(nearestTemplate([50, 22], lines)?.template.id).toBe("b");
+    expect(nearestTemplate([50, 200], lines)).toBeNull();
+    // The Bewdley pack parses to one connected line per EA line_id.
+    expect(parseTemplates(ea as unknown as Parameters<typeof parseTemplates>[0])[0]!.id).toBe("severnside_north");
+  });
+  it("orders lines in the brief's priority areas first", () => {
+    const lines = [
+      { id: "beales_corner_north", coords: [], lengthM: 0, crestMinM: 0, crestMaxM: 0 },
+      { id: "severnside_north", coords: [], lengthM: 0, crestMinM: 0, crestMaxM: 0 },
+    ];
+    const order = orderTemplates(lines, { ...BRIEF, priority_areas: ["beales_corner"] }).map((l) => l.id);
+    expect(order).toEqual(["beales_corner_north", "severnside_north"]);
+  });
+  it("builds a template scheme within the contract's 0–0.5 m, 0.1 m steps", () => {
+    expect([...CREST_RAISES_M]).toEqual([0, 0.1, 0.2, 0.3, 0.4, 0.5]);
+    const areas = [
+      { id: "severnside_north", name: "Severnside North", building_count: 10, property_count: 58, bank: "right" as const, chainage_m: [0, 1] as [number, number] },
+      { id: "severnside_south", name: "Severnside South", building_count: 1, property_count: 23, bank: "right" as const, chainage_m: [0, 1] as [number, number] },
+    ];
+    const req = buildStrengthenRequest(
+      BRIEF,
+      [{ id: "severnside_north", raiseM: 0.1 }, { id: "severnside_south", raiseM: 0.1 }],
+      areas,
+      1,
+    );
+    expect(req).toMatchObject({
+      site_id: "bewdley",
+      event_id: "nov2000",
+      window: "screen",
+      brief: BRIEF,
+      scheme: {
+        label: "Severnside North and Severnside South raised 0.1 m",
+        origin: { kind: "user" },
+        template_elements: [
+          { template_id: "severnside_north", crest_raise_m: 0.1 },
+          { template_id: "severnside_south", crest_raise_m: 0.1 },
+        ],
+      },
+    });
+    expect(req.scheme.polyline_elements).toBeUndefined();
+    expect(() => buildStrengthenRequest(BRIEF, [], areas, 1)).toThrow();
+    expect(() => buildStrengthenRequest(BRIEF, [{ id: "severnside_north", raiseM: 0.15 }], areas, 1)).toThrow();
+    expect(() => buildStrengthenRequest(BRIEF, [{ id: "severnside_north", raiseM: 0.6 }], areas, 1)).toThrow();
+    expect(schemeLabel([{ id: "severnside_north", raiseM: 0.1 }, { id: "severnside_south", raiseM: 0.3 }], areas)).toBe(
+      "Severnside North and Severnside South raised 0.1–0.3 m",
+    );
   });
 });
 
