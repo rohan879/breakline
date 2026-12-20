@@ -2,6 +2,7 @@ import asyncio
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from pydantic import TypeAdapter
@@ -783,3 +784,134 @@ async def test_escalation_preserves_opus_best_and_shortlist_uses_full_scores(
         "v-r05-s0-0",
     ]
     assert events[-1].shortlist == ["v-r05-s0-0", "v-r04-s0-0"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "mode",
+    [
+        "success",
+        "provider-failure",
+        "too-long",
+        "headless",
+        "disabled",
+        "cancelled",
+        "empty",
+        "missing-key",
+    ],
+)
+async def test_optional_nexus_memo_uses_verified_shortlist(tmp_path, monkeypatch, mode):
+    from breakline.ai import nexus
+
+    settings = Settings(
+        _env_file=None,
+        data_dir=tmp_path / "ledger",
+        nexus_api_key="fake-nexus",
+        anthropic_api_key=None if mode == "missing-key" else "fake-anthropic",
+        enable_nexus_memo=mode != "disabled",
+    )
+    monkeypatch.setattr(loop, "get_settings", lambda: settings)
+    fixture = read_replay(Path("tests/fixtures/sessions"), "tiny-fixture")
+    records = {
+        e.record.run_id: e.record for e in fixture.events if e.type == "run.completed"
+    }
+    verified = records["v-west-wall"]
+
+    async def fake_baseline(session, window):
+        record = records["b-nothing" if window == "screen" else "v-b-nothing"]
+        session._emit_run(record.model_copy(update={"frames_file": None}), None)
+
+    async def fake_evaluate(_session, _scheme, _base, window):
+        record = records["west-wall"] if window == "screen" else verified
+        return record.model_copy(update={"frames_file": None}), None
+
+    monkeypatch.setattr(loop._Session, "_baseline", fake_baseline)
+    monkeypatch.setattr(loop._Session, "_evaluate", fake_evaluate)
+    monkeypatch.setattr(
+        loop,
+        "build_prompt",
+        lambda **_: SimpleNamespace(system="", user="", history_ids=set()),
+    )
+    proposer_calls = []
+    memo_payloads = []
+    should_call = mode in {"success", "provider-failure", "too-long"}
+
+    async def propose(provider, model, *args, **kwargs):
+        proposer_calls.append(provider)
+        return reply(provider, model, ok=mode != "empty")
+
+    async def complete(provider, model, system, user, schema, **kwargs):
+        assert should_call, "unexpected Nexus memo call"
+        assert (provider, model) == ("nexus", "auto")
+        assert '"memo"' in system and "screening" in system
+        assert "Respond only with JSON matching the schema" in system
+        assert "Respond only with JSON matching the schema" in user
+        assert kwargs["extra_headers"] == {"x-anthropic-api-key": "fake-anthropic"}
+        assert "fake-anthropic" not in system + user
+        memo_payloads.append((kwargs["session_id"], json.loads(user.split("\n", 1)[1])))
+        parsed = (
+            None
+            if mode == "provider-failure"
+            else schema(
+                memo="word " * 250
+                if mode == "too-long"
+                else "The shortlist is ready for review."
+            )
+        )
+        return LlmResult(
+            parsed,
+            "",
+            LlmCall(
+                provider="nexus",
+                model_requested="auto",
+                model_served="test-model",
+                latency_s=0.5,
+                tokens_in=11,
+                tokens_out=7,
+                cost_usd=0,
+                ok=parsed is not None,
+            ),
+        )
+
+    monkeypatch.setattr(loop, "complete_json", propose)
+    monkeypatch.setattr(nexus, "complete_json", complete)
+    session_id = await loop.run_session(
+        request(rounds=1, strategists=1, schemes_per_call=1, verify_top=1),
+        tmp_path,
+        allow_memo=mode != "headless",
+        cancelled=lambda: mode == "cancelled" and bool(proposer_calls),
+    )
+    events = read_replay(tmp_path, session_id).events
+    terminal = events[-1]
+    assert terminal.type == "session.completed", terminal
+    assert terminal.cancelled == (mode == "cancelled")
+    assert len(memo_payloads) == int(should_call)
+    assert terminal.totals.llm_calls == 1 + int(should_call)
+    assert terminal.totals.tokens_in == 350 + (11 if should_call else 0)
+    if should_call:
+        assert terminal.shortlist == ["v-r01-s0-0"]
+        assert memo_payloads == [
+            (
+                session_id,
+                [
+                    {
+                        "run_id": "v-r01-s0-0",
+                        "window": "full",
+                        "simulated": True,
+                        "metrics": verified.metrics.model_dump(mode="json"),
+                        "diagnostics": [
+                            d.model_dump(mode="json") for d in verified.diagnostics
+                        ],
+                    }
+                ],
+            )
+        ]
+        assert terminal.totals.cost_usd == {"fireworks": 0.0, "nexus": 0.0}
+    if mode == "success":
+        assert terminal.memo == (
+            "The shortlist is ready for review.\n\n"
+            "These are screening results, not a design or a guarantee of flood protection."
+        )
+        assert len(terminal.memo.split()) <= 250
+    else:
+        assert terminal.memo is None

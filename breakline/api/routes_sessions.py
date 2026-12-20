@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import time
 import uuid
 from dataclasses import dataclass
@@ -14,11 +13,11 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import TypeAdapter
 
-from breakline.ai.clients import ConfigError, complete_json, require_provider_key
+from breakline.ai import nexus
+from breakline.ai.clients import ConfigError, require_provider_key
 from breakline.config import get_settings
 from breakline.contracts import (
     ArmConfig,
-    Brief,
     BriefParseRequest,
     BriefParseResult,
     Health,
@@ -34,9 +33,6 @@ router = APIRouter(prefix="/api")
 
 _EVENT = TypeAdapter(SessionEvent)
 _TERMINAL = {"session.completed", "session.failed"}
-BRIEF_SCHEMA = json.dumps(
-    Brief.model_json_schema(), separators=(",", ":"), ensure_ascii=False
-)
 
 
 @dataclass
@@ -126,6 +122,7 @@ async def start_session(request: SessionRequest) -> SessionInfo:
             settings.data_dir / "sessions",
             info=info,
             started=ready.set,
+            allow_memo=True,
             cancelled=lambda: active.cancel_requested,
         )
     )
@@ -224,39 +221,9 @@ async def parse_brief(request: BriefParseRequest) -> BriefParseResult:
         require_provider_key("nexus", settings)
     except ConfigError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
-    system = (
-        "Parse the flood-defence brief request into the Breakline Brief JSON schema. "
-        "Use the requested site_id and choose an event_id that exists for that site. "
-        f"Respond only with JSON matching the schema.\nSchema: {BRIEF_SCHEMA}"
-    )
-    events = ", ".join(sorted(site.events))
-    user = (
-        f"site_id: {request.site_id}\navailable_event_ids: {events}\n\n{request.text}"
-    )
-    result = await complete_json(
-        "nexus",
-        "auto",
-        system,
-        user,
-        Brief,
-        max_tokens=1000,
-        session_id="brief-parse",
-    )
-    if result.parsed is None or not result.call.ok:
-        raise HTTPException(
-            status_code=502, detail=result.call.error or "brief parsing failed"
+    try:
+        return await nexus.parse_brief(
+            request.text, site_id=request.site_id, event_ids=site.events.keys()
         )
-    parsed = result.parsed
-    if not isinstance(parsed, Brief):
-        raise HTTPException(
-            status_code=502, detail="brief parser returned invalid JSON"
-        )
-    if parsed.site_id != request.site_id:
-        raise HTTPException(
-            status_code=502, detail="brief parser returned a different site"
-        )
-    if parsed.event_id not in site.events:
-        raise HTTPException(
-            status_code=502, detail="brief parser returned an unknown event"
-        )
-    return BriefParseResult(brief=parsed, served_model=result.call.model_served)
+    except nexus.NexusOutputError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None

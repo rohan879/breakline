@@ -10,6 +10,7 @@ from pydantic import TypeAdapter
 
 from breakline.api import routes_data, routes_runs, routes_sessions
 from breakline.api.app import app
+from breakline.ai import nexus
 from breakline.ai.clients import LlmResult
 from breakline.config import Settings
 from breakline.contracts import (
@@ -154,11 +155,12 @@ async def test_start_session_and_reject_concurrent_start(
     )
 
     async def fake_run_session(
-        request: SessionRequest, store: Path, *, info, started, cancelled
+        request: SessionRequest, store: Path, *, info, started, cancelled, allow_memo
     ):
         assert store == data_root / "sessions"
         assert request.title == "API session"
         assert info.session_id
+        assert allow_memo is True
         assert callable(cancelled) and not cancelled()
         started()
         entered.set()
@@ -211,7 +213,7 @@ async def test_cancel_running_session(
     )
 
     async def fake_run_session(
-        request: SessionRequest, store: Path, *, info, started, cancelled
+        request: SessionRequest, store: Path, *, info, started, cancelled, allow_memo
     ):
         started()
         entered.set()
@@ -486,7 +488,10 @@ async def test_brief_parse_uses_nexus(monkeypatch: pytest.MonkeyPatch) -> None:
 
     async def fake_complete_json(provider, model, system, user, schema, **kwargs):
         assert provider == "nexus" and model == "auto" and schema is Brief
-        assert "tiny" in user
+        assert "available_event_ids: synth" in user
+        assert "Protect tiny" in user
+        assert "Respond only with JSON matching the schema" in user
+        assert not kwargs.get("extra_headers")
         assert f"Schema: {expected_schema}" in system
         call = LlmCall(
             provider="nexus",
@@ -501,7 +506,7 @@ async def test_brief_parse_uses_nexus(monkeypatch: pytest.MonkeyPatch) -> None:
         )
         return LlmResult(brief, brief.model_dump_json(), call)
 
-    monkeypatch.setattr(routes_sessions, "complete_json", fake_complete_json)
+    monkeypatch.setattr(nexus, "complete_json", fake_complete_json)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
@@ -549,7 +554,7 @@ async def test_brief_parse_rejects_invalid_provider_result(
         )
         return LlmResult(parsed, parsed.model_dump_json(), call)
 
-    monkeypatch.setattr(routes_sessions, "complete_json", fake_complete_json)
+    monkeypatch.setattr(nexus, "complete_json", fake_complete_json)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
@@ -589,6 +594,23 @@ async def test_request_validation_errors_are_strings_without_input(
         "detail": "brief.budget_gbp: Input should be greater than 0"
     }
     assert "TOP-SECRET-INPUT" not in response.text
+
+
+@pytest.mark.asyncio
+async def test_nexus_health_reports_key_presence_without_a_call(monkeypatch):
+    settings = Settings(_env_file=None, nexus_api_key="fake-nexus-key")
+    monkeypatch.setattr(routes_sessions, "get_settings", lambda: settings)
+
+    async def unexpected_call(*args, **kwargs):
+        pytest.fail("health must not call Nexus")
+
+    monkeypatch.setattr(nexus, "complete_json", unexpected_call)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        response = await client.get("/api/health")
+    assert response.status_code == 200 and response.json()["nexus"] is True
+    assert "fake-nexus-key" not in response.text
 
 
 @pytest.mark.asyncio

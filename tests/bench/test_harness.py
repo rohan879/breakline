@@ -226,12 +226,24 @@ def test_bench_run_produces_frame_free_session_and_resumes(tmp_path: Path) -> No
     assert len(list((results / "sessions").iterdir())) == 1
 
 
+@pytest.mark.parametrize(
+    ("arm_id", "provider", "model"),
+    [
+        (
+            "ultrafast",
+            "fireworks",
+            "accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast",
+        ),
+        ("standard", "fireworks", "accounts/fireworks/models/deepseek-v4p1-flash-1214"),
+        ("frontier", "anthropic", "claude-opus-5-5"),
+    ],
+)
 def test_bench_run_ai_arm_uses_config_and_stores_title(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, arm_id, provider, model
 ) -> None:
     config_path = _tiny_config(
         tmp_path / "config.yaml",
-        arms=["ultrafast"],
+        arms=[arm_id],
         rounds=2,
         seeds=[3],
     )
@@ -239,6 +251,9 @@ def test_bench_run_ai_arm_uses_config_and_stores_title(
         _env_file=None,
         data_dir=tmp_path / "var",
         fireworks_api_key="fake-key",
+        anthropic_api_key="fake-key",
+        proposer_model="accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast",
+        standard_model="accounts/fireworks/models/deepseek-v4p1-flash-1214",
     )
     calls: list[SessionRequest] = []
 
@@ -323,14 +338,14 @@ def test_bench_run_ai_arm_uses_config_and_stores_title(
     )
     assert len(outcome.ran) == 1
     request = calls[0]
-    assert request.arm == ArmConfig(
-        arm_id="ultrafast", rounds=2, escalation=False, seed=3
-    )
-    assert request.title == "bench:tiny_check:B1:ultrafast:3"
+    assert request.arm == ArmConfig(arm_id=arm_id, rounds=2, escalation=False, seed=3)
+    assert request.title == f"bench:tiny_check:B1:{arm_id}:3"
     stored = tmp_path / "results" / "sessions" / "ai-session"
     info = SessionInfo.model_validate_json((stored / "session.json").read_bytes())
     assert info.title == request.title
-    assert info.arm.provider == "fireworks"
+    assert info.arm.provider == provider
+    assert info.arm.proposer_model == model
+    assert info.arm.feedback is True
     assert info.arm.escalation is False
 
 

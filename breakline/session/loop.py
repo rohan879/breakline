@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from breakline.ai.budget import BudgetExceeded, guard_for
 from breakline.ai.clients import ConfigError, LlmResult, complete_json
+from breakline.ai.nexus import write_memo
 from breakline.ai.prompts import (
     STRATEGISTS,
     TEMPERATURE,
@@ -496,7 +497,7 @@ class _Session:
                     )
                 )
 
-    async def run(self, cancelled: Callable[[], bool]) -> None:
+    async def run(self, cancelled: Callable[[], bool], *, allow_memo: bool) -> None:
         base = await self._baseline("screen")
         was_cancelled = cancelled()
         for round_number in range(1, self.arm.rounds + 1):
@@ -511,6 +512,7 @@ class _Session:
             ):
                 self._check_escalation(round_number)
         top = self._screen_top()[: self.arm.verify_top]
+        memo = None
         if was_cancelled:
             shortlist = [r.run_id for r in top]
         else:
@@ -530,6 +532,13 @@ class _Session:
             verified.sort(key=lambda r: canonical_key(r.scheme))
             verified.sort(key=rank_key, reverse=True)
             shortlist = [r.run_id for r in verified]
+            if allow_memo and not cancelled():
+                memo, memo_call = await write_memo(
+                    verified, settings=get_settings(), session_id=self.info.session_id
+                )
+                if memo_call is not None:
+                    self.calls.append(memo_call)
+                    self.llm_s += memo_call.latency_s
         # The ledger includes retries, fallbacks and missing-usage reservations;
         # proposal call records describe the final attempt only.
         cost = {
@@ -540,6 +549,7 @@ class _Session:
             SessionCompleted(
                 **_STAMP,
                 shortlist=shortlist,
+                memo=memo,
                 cancelled=was_cancelled,
                 totals=SessionTotals(
                     runs=len(self.records),
@@ -620,6 +630,7 @@ async def run_session(
     cancelled: Callable[[], bool] = lambda: False,
     info: SessionInfo | None = None,
     started: Callable[[], None] | None = None,
+    allow_memo: bool = False,
 ) -> str:
     """Write a replay to the sessions root and return its ID, even on recorded failures."""
     settings = get_settings()
@@ -661,7 +672,7 @@ async def run_session(
         started()
     try:
         with ThreadPoolExecutor(max_workers=max(1, settings.sim_workers)) as pool:
-            await _Session(info, writer, pool).run(cancelled)
+            await _Session(info, writer, pool).run(cancelled, allow_memo=allow_memo)
     except Exception as exc:
         writer.emit(SessionFailed(**_STAMP, error=str(exc)))
         writer.set_status("failed")

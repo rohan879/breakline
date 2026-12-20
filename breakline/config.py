@@ -41,6 +41,9 @@ class Settings(BaseSettings):
         default=None, validation_alias="ANTHROPIC_API_KEY"
     )
     nexus_api_key: str | None = Field(default=None, validation_alias="NEXUS_API_KEY")
+    enable_nexus_memo: bool = Field(
+        default=False, validation_alias="BREAKLINE_ENABLE_NEXUS_MEMO"
+    )
     max_session_usd: float = Field(
         default=1.50, validation_alias="BREAKLINE_MAX_SESSION_USD"
     )
