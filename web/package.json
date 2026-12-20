@@ -15,7 +15,9 @@
     "gen:types": "uv --directory .. run python scripts/gen_ts_types.py"
   },
   "dependencies": {
-    "@fontsource/inter": "^5.3.2",
+    "@fontsource/instrument-sans": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8",
