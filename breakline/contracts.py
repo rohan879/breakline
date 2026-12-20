@@ -310,6 +310,11 @@ class BriefParseRequest(Model):
     text: str
 
 
+class BriefParseResult(Model):
+    brief: Brief
+    served_model: str
+
+
 class SessionInfo(Model):
     session_id: str
     created_utc: str

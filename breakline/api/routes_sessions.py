@@ -20,6 +20,7 @@ from breakline.contracts import (
     ArmConfig,
     Brief,
     BriefParseRequest,
+    BriefParseResult,
     Health,
     SessionEvent,
     SessionInfo,
@@ -203,7 +204,7 @@ async def cancel_session(session_id: str) -> SessionInfo:
 
 
 @router.post("/brief/parse")
-async def parse_brief(request: BriefParseRequest) -> Brief:
+async def parse_brief(request: BriefParseRequest) -> BriefParseResult:
     settings = get_settings()
     try:
         site = load(request.site_id)
@@ -248,4 +249,4 @@ async def parse_brief(request: BriefParseRequest) -> Brief:
         raise HTTPException(
             status_code=502, detail="brief parser returned an unknown event"
         )
-    return parsed
+    return BriefParseResult(brief=parsed, served_model=result.call.model_served)

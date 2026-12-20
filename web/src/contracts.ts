@@ -56,6 +56,7 @@ export type MaxDownstreamRiseM = number;
 export type Notes = string;
 export type SiteId1 = string;
 export type Text = string;
+export type ServedModel = string;
 export type Label = string;
 export type UpliftPct = number;
 export type SiteId2 = string;
@@ -458,6 +459,14 @@ export interface Brief {
 export interface BriefParseRequest {
   site_id: SiteId1;
   text: Text;
+}
+/**
+ * This interface was referenced by `ContractsSchema`'s JSON-Schema
+ * via the `definition` "BriefParseResult".
+ */
+export interface BriefParseResult {
+  brief: Brief;
+  served_model: ServedModel;
 }
 /**
  * This interface was referenced by `ContractsSchema`'s JSON-Schema

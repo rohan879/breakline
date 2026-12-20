@@ -19,6 +19,36 @@ export async function fetchJson<T>(
   return (await response.json()) as T;
 }
 
+export class ApiError extends Error {
+  readonly status: number;
+  readonly detail: string;
+
+  constructor(status: number, detail: string, url: string) {
+    super(`POST ${url} failed: ${detail}`);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+/** FastAPI body-validation 422s carry `detail` as a list of `{msg, ...}` items. */
+function validationMessages(detail: unknown[]): string[] {
+  const messages: string[] = [];
+  for (const item of detail) {
+    if (typeof item === "string") {
+      messages.push(item);
+    } else if (
+      item !== null &&
+      typeof item === "object" &&
+      "msg" in item &&
+      typeof (item as { msg: unknown }).msg === "string"
+    ) {
+      messages.push((item as { msg: string }).msg);
+    }
+  }
+  return messages;
+}
+
 export async function postJson<T>(url: string, body?: unknown): Promise<T> {
   const init: RequestInit = { method: "POST" };
   if (body !== undefined) {
@@ -32,11 +62,16 @@ export async function postJson<T>(url: string, body?: unknown): Promise<T> {
       const parsed = (await response.json()) as { detail?: unknown };
       if (typeof parsed.detail === "string") {
         detail = parsed.detail;
+      } else if (Array.isArray(parsed.detail)) {
+        const messages = validationMessages(parsed.detail);
+        if (messages.length > 0) {
+          detail = messages.join("; ");
+        }
       }
     } catch {
       // Non-JSON error body: keep the status line.
     }
-    throw new Error(`POST ${url} failed: ${detail}`);
+    throw new ApiError(response.status, detail, url);
   }
   return (await response.json()) as T;
 }

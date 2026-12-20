@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type {
-  Brief,
+  BriefParseResult,
+  Health,
   RunRequest,
   SessionEvent,
   SessionInfo,
@@ -161,13 +162,17 @@ describe("live data source", () => {
     const runInit = fetchMock.mock.calls[2]?.[1];
     expect(JSON.parse(runInit?.body as string)).toEqual(runRequest);
 
-    const brief: Brief = {
-      site_id: "bewdley",
-      event_id: "nov2000",
-      budget_gbp: 1_000_000,
+    const parsed: BriefParseResult = {
+      brief: {
+        site_id: "bewdley",
+        event_id: "nov2000",
+        budget_gbp: 1_000_000,
+      },
+      served_model: "deepseek-v4p1-flash-1214-ultrafast",
     };
-    fetchMock.mockResolvedValueOnce(jsonResponse(brief));
-    await source.parseBrief!("bewdley", "protect the town");
+    fetchMock.mockResolvedValueOnce(jsonResponse(parsed));
+    const result = await source.parseBrief!("bewdley", "protect the town");
+    expect(result).toEqual(parsed);
     expect(fetchMock.mock.calls[3]?.[0]).toBe("/api/brief/parse");
     const parseInit = fetchMock.mock.calls[3]?.[1];
     expect(JSON.parse(parseInit?.body as string)).toEqual({
@@ -176,14 +181,59 @@ describe("live data source", () => {
     });
   });
 
-  it("surfaces the API error detail", async () => {
+  it("reads the health check from /api/health", async () => {
+    const health: Health = {
+      ok: true,
+      engine: true,
+      proposer_model: "deepseek-v4p1-flash-1214",
+      fireworks: true,
+      anthropic: false,
+      nexus: true,
+    };
+    const fetchMock = stubFetch(async () => jsonResponse(health));
+    const source = createLiveSource();
+
+    await expect(source.health!()).resolves.toEqual(health);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/health");
+  });
+
+  it("surfaces the API error detail and status", async () => {
     stubFetch(async () =>
       jsonResponse({ detail: "a session is already running" }, 409),
     );
     const source = createLiveSource();
-    await expect(source.startSession!(sessionRequest)).rejects.toThrow(
-      /a session is already running/,
+    await expect(source.startSession!(sessionRequest)).rejects.toMatchObject({
+      status: 409,
+      detail: "a session is already running",
+    });
+  });
+
+  it("shows the messages of a FastAPI validation 422 detail list", async () => {
+    stubFetch(async () =>
+      jsonResponse(
+        {
+          detail: [
+            {
+              loc: ["body", "brief", "budget_gbp"],
+              msg: "Input should be greater than 0",
+              type: "greater_than",
+            },
+            {
+              loc: ["body", "arm", "rounds"],
+              msg: "Input should be greater than or equal to 1",
+              type: "greater_than_equal",
+            },
+          ],
+        },
+        422,
+      ),
     );
+    const source = createLiveSource();
+    await expect(source.startSession!(sessionRequest)).rejects.toMatchObject({
+      status: 422,
+      detail:
+        "Input should be greater than 0; Input should be greater than or equal to 1",
+    });
   });
 
   it("streams live events from the SSE endpoint, ignoring speed", async () => {

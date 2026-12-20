@@ -192,4 +192,81 @@ describe("session store", () => {
     expect(speeds).toEqual([1]);
     expect(store.getState().speed).toBe(4);
   });
+
+  it("cancels a live session; cancelled status comes from session.completed", async () => {
+    const { info } = loadRecordedSession();
+    const events: SessionEvent[] = [
+      {
+        seq: 0,
+        t: 0,
+        type: "session.started",
+        session: { ...info, status: "running" },
+      },
+      {
+        seq: 1,
+        t: 1,
+        type: "session.completed",
+        shortlist: [],
+        totals: {
+          runs: 0,
+          rounds: 1,
+          llm_calls: 0,
+          llm_s: 0,
+          sim_s: 0,
+          tokens_in: 0,
+          tokens_out: 0,
+          cost_usd: {},
+        },
+        cancelled: true,
+      },
+    ];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const cancelled: string[] = [];
+    const { source } = fakeSource(events, { mode: "live", gate });
+    // The real endpoint returns the active session's info, still "running"
+    // (routes_sessions.py cancel_session); cancellation arrives later.
+    source.cancel = (id) => {
+      cancelled.push(id);
+      return Promise.resolve({ ...info, status: "running" });
+    };
+    const store = createSessionStore(source, "tiny-fixture");
+    const streaming = store.getState().start();
+    await flush();
+    expect(store.getState().view.status).toBe("running");
+
+    expect(store.getState().cancelRequested).toBe(false);
+    await store.getState().cancel();
+    expect(cancelled).toEqual(["tiny-fixture"]);
+    expect(store.getState().cancelRequested).toBe(true);
+    expect(store.getState().info?.status).toBe("running");
+    expect(store.getState().cancelError).toBeNull();
+
+    release();
+    await streaming;
+    await flush();
+    expect(store.getState().view.status).toBe("cancelled");
+  });
+
+  it("reports a cancel error", async () => {
+    const { events } = loadRecordedSession();
+    const { source } = fakeSource(events, { mode: "live" });
+    source.cancel = () => Promise.reject(new Error("POST failed: not found"));
+    const store = createSessionStore(source, "tiny-fixture");
+    await store.getState().start();
+    await store.getState().cancel();
+    expect(store.getState().cancelError).toContain("not found");
+  });
+
+  it("does nothing on cancel in replay mode", async () => {
+    const { events } = loadRecordedSession();
+    const { source } = fakeSource(events);
+    const store = createSessionStore(source, "tiny-fixture");
+    await store.getState().start();
+    await store.getState().cancel();
+    expect(store.getState().cancelRequested).toBe(false);
+    expect(store.getState().cancelError).toBeNull();
+  });
 });

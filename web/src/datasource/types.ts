@@ -1,7 +1,8 @@
 import type {
-  Brief,
+  BriefParseResult,
   DataIndex,
   Event,
+  Health,
   RunRecord,
   RunRequest,
   SessionEvent,
@@ -34,8 +35,9 @@ export interface DataSource {
     framesPath?: string,
   ): Promise<DecodedFrames>;
   // live only (undefined in replay):
+  health?(): Promise<Health>;
   startSession?(req: SessionRequest): Promise<SessionInfo>;
   cancel?(sessionId: string): Promise<SessionInfo>;
   runScheme?(req: RunRequest): Promise<RunRecord>;
-  parseBrief?(siteId: string, text: string): Promise<Brief>;
+  parseBrief?(siteId: string, text: string): Promise<BriefParseResult>;
 }

@@ -355,6 +355,24 @@
       "title": "BriefParseRequest",
       "type": "object"
     },
+    "BriefParseResult": {
+      "additionalProperties": false,
+      "properties": {
+        "brief": {
+          "$ref": "#/$defs/Brief"
+        },
+        "served_model": {
+          "title": "Served Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "brief",
+        "served_model"
+      ],
+      "title": "BriefParseResult",
+      "type": "object"
+    },
     "ClimateAllowance": {
       "additionalProperties": false,
       "properties": {

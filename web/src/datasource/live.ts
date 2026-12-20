@@ -1,7 +1,8 @@
 import type {
-  Brief,
+  BriefParseResult,
   DataIndex,
   Event,
+  Health,
   RunRecord,
   RunRequest,
   SessionEvent,
@@ -129,6 +130,7 @@ export function createLiveSource(): DataSource {
     // The live stream is not paced: speed is ignored.
     events: (sessionId, { signal }) => liveEvents(sessionId, signal),
     frames,
+    health: () => fetchJson<Health>(`${API_BASE}/health`),
     startSession: (req: SessionRequest) =>
       postJson<SessionInfo>(`${API_BASE}/sessions`, req),
     cancel: (sessionId) =>
@@ -138,6 +140,9 @@ export function createLiveSource(): DataSource {
     runScheme: (req: RunRequest) =>
       postJson<RunRecord>(`${API_BASE}/runs`, req),
     parseBrief: (siteId, text) =>
-      postJson<Brief>(`${API_BASE}/brief/parse`, { site_id: siteId, text }),
+      postJson<BriefParseResult>(`${API_BASE}/brief/parse`, {
+        site_id: siteId,
+        text,
+      }),
   };
 }

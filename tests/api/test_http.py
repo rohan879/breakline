@@ -491,7 +491,7 @@ async def test_brief_parse_uses_nexus(monkeypatch: pytest.MonkeyPatch) -> None:
         call = LlmCall(
             provider="nexus",
             model_requested="auto",
-            model_served="auto",
+            model_served="deepseek-v4p1-flash-1214-ultrafast",
             latency_s=0,
             tokens_in=1,
             tokens_out=1,
@@ -509,7 +509,9 @@ async def test_brief_parse_uses_nexus(monkeypatch: pytest.MonkeyPatch) -> None:
             "/api/brief/parse", json={"site_id": "tiny", "text": "Protect tiny"}
         )
     assert response.status_code == 200
-    assert response.json()["site_id"] == "tiny"
+    body = response.json()
+    assert body["brief"]["site_id"] == "tiny"
+    assert body["served_model"] == "deepseek-v4p1-flash-1214-ultrafast"
 
 
 @pytest.mark.parametrize(

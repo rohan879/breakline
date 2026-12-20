@@ -26,11 +26,14 @@ export interface SessionState {
   readonly selectedRunId: string | null;
   /** Round pinned by the scrubber; null follows the latest round. */
   readonly pinnedRound: number | null;
+  readonly cancelRequested: boolean;
+  readonly cancelError: string | null;
   start(): Promise<void>;
   stop(): void;
   setSpeed(speed: ReplaySpeed): void;
   selectRun(runId: string | null): void;
   setRound(round: number | null): void;
+  cancel(): Promise<void>;
 }
 
 export type SessionStore = StoreApi<SessionState>;
@@ -101,6 +104,8 @@ export function createSessionStore(
       error: null,
       selectedRunId: null,
       pinnedRound: null,
+      cancelRequested: false,
+      cancelError: null,
 
       start: async () => {
         if (started && !stopped) {
@@ -160,6 +165,26 @@ export function createSessionStore(
 
       setRound: (round) => {
         set({ pinnedRound: round });
+      },
+
+      cancel: async () => {
+        if (
+          source.cancel === undefined ||
+          get().cancelRequested ||
+          stopped
+        ) {
+          return;
+        }
+        set({ cancelRequested: true, cancelError: null });
+        try {
+          const info = await source.cancel(sessionId);
+          set({ info });
+        } catch (error) {
+          set({
+            cancelRequested: false,
+            cancelError: errorMessage(error),
+          });
+        }
       },
     };
   });

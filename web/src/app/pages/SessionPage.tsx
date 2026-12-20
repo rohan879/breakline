@@ -47,6 +47,9 @@ export function SessionPage() {
   const setSpeed = useStore(store, (state) => state.setSpeed);
   const selectRun = useStore(store, (state) => state.selectRun);
   const setRound = useStore(store, (state) => state.setRound);
+  const cancelRequested = useStore(store, (state) => state.cancelRequested);
+  const cancelError = useStore(store, (state) => state.cancelError);
+  const cancel = useStore(store, (state) => state.cancel);
 
   const round = displayedRound(view, pinnedRound);
   const total = roundsTotal(view);
@@ -115,7 +118,19 @@ export function SessionPage() {
               ))}
             </>
           ) : (
-            <span>live</span>
+            <>
+              <span>live</span>
+              {view.status === "running" && (
+                <button
+                  type="button"
+                  className="ml-2 rounded border border-panel px-2 py-0.5 text-text disabled:opacity-50"
+                  disabled={cancelRequested}
+                  onClick={() => void cancel()}
+                >
+                  {cancelRequested ? "Cancelling…" : "Cancel"}
+                </button>
+              )}
+            </>
           )}
         </div>
       </header>
@@ -123,6 +138,11 @@ export function SessionPage() {
       {error !== null && (
         <p role="alert" className="px-6 pt-2 text-xs text-flooded">
           Failed to load session: {error}
+        </p>
+      )}
+      {cancelError !== null && (
+        <p role="alert" className="px-6 pt-2 text-xs text-flooded">
+          Cancel failed: {cancelError}
         </p>
       )}
 
