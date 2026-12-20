@@ -589,3 +589,177 @@ async def test_request_validation_errors_are_strings_without_input(
         "detail": "brief.budget_gbp: Input should be greater than 0"
     }
     assert "TOP-SECRET-INPUT" not in response.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("arm", ["random", "nsga"])
+async def test_live_baseline_session(data_root, monkeypatch, arm):
+    from breakline.validation.verify import verify_session
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("a baseline must never request provider credentials")
+
+    monkeypatch.setattr(routes_sessions, "require_provider_key", forbidden)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        response = await client.post(
+            "/api/sessions", json=request(arm, rounds=1, seed=7).model_dump()
+        )
+        assert response.status_code == 201, response.text
+        info = SessionInfo.model_validate(response.json())
+        assert info.title == "API session"
+        assert info.arm.provider == "none" and info.arm.proposer_model is None
+        assert info.arm.seed == 7 and info.arm.rounds == 1
+        assert info.arm.max_session_usd == 0 and not info.arm.escalation
+        assert info.arm.strategists * info.arm.schemes_per_call == 16
+        sid = info.session_id
+        stream = await asyncio.wait_for(
+            client.get(f"/api/sessions/{sid}/stream"), timeout=120
+        )
+        events = [
+            EVENT_ADAPTER.validate_json(line[6:])
+            for line in stream.text.splitlines()
+            if line.startswith("data: ")
+        ]
+        assert events[0].session == info
+        assert [e.seq for e in events] == list(range(len(events)))
+        runs = [e.record for e in events if e.type == "run.completed"]
+        assert (
+            len(
+                [
+                    r
+                    for r in runs
+                    if r.window == "screen" and r.simulated and r.run_id != "b-nothing"
+                ]
+            )
+            == 16
+        )
+        assert "v-b-nothing" in {r.run_id for r in runs}
+        assert events[-1].type == "session.completed" and not events[-1].cancelled
+        assert events[-1].totals.llm_calls == 0 and events[-1].totals.cost_usd == {}
+        directory = data_root / "sessions" / sid
+        assert (
+            json.loads((directory / "session.json").read_text())["status"]
+            == "completed"
+        )
+        assert verify_session(directory)["ok"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("arm", ["random", "nsga"])
+async def test_baseline_cancel_and_exclusion(data_root, monkeypatch, arm):
+    from threading import Event
+    from breakline.baselines.common import BaselineSession
+
+    entered = Event()
+    release = Event()
+    original = BaselineSession.end_round
+
+    def block(self, *args):
+        original(self, *args)
+        entered.set()
+        assert release.wait(timeout=30)
+
+    monkeypatch.setattr(BaselineSession, "end_round", block)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        body = request(arm, rounds=2).model_dump()
+        try:
+            response = await client.post("/api/sessions", json=body)
+            assert response.status_code == 201, response.text
+            sid = response.json()["session_id"]
+            assert await asyncio.to_thread(entered.wait, 90)
+            assert (await client.post("/api/sessions", json=body)).status_code == 409
+            assert (await client.post(f"/api/sessions/{sid}/cancel")).status_code == 200
+        finally:
+            release.set()
+        stream = await asyncio.wait_for(
+            client.get(f"/api/sessions/{sid}/stream"), timeout=30
+        )
+        events = [
+            EVENT_ADAPTER.validate_json(line[6:])
+            for line in stream.text.splitlines()
+            if line.startswith("data: ")
+        ]
+        assert [e.round for e in events if e.type == "round.started"] == [1]
+        assert not any(e.type == "verification.started" for e in events)
+        assert events[-1].type == "session.completed" and events[-1].cancelled
+        assert (
+            json.loads((data_root / "sessions" / sid / "session.json").read_text())[
+                "status"
+            ]
+            == "cancelled"
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("arm", ["random", "nsga"])
+async def test_baseline_invalid_round_count(data_root, arm):
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        before = set((data_root / "sessions").iterdir())
+        response = await client.post(
+            "/api/sessions", json=request(arm, rounds=0).model_dump()
+        )
+        assert response.status_code == 422
+        assert set((data_root / "sessions").iterdir()) == before
+
+
+@pytest.mark.asyncio
+async def test_terminal_stream_waits_for_active_writer(data_root):
+    directory = data_root / "sessions" / "tiny-fixture"
+    info = SessionInfo.model_validate_json((directory / "session.json").read_bytes())
+    release = asyncio.Event()
+    task = asyncio.create_task(release.wait())
+    routes_sessions.ACTIVE = routes_sessions._Active(
+        session_id=info.session_id, task=task, info=info
+    )
+
+    async def collect():
+        return [chunk async for chunk in routes_sessions._sse(directory)]
+
+    stream = asyncio.create_task(collect())
+    try:
+        await asyncio.sleep(0)
+        assert not stream.done()
+    finally:
+        release.set()
+        await task
+        chunks = await stream
+    assert "session.completed" in chunks[-1]
+
+
+@pytest.mark.asyncio
+async def test_baseline_failure_is_terminal(data_root, monkeypatch):
+    from breakline.baselines.common import BaselineSession
+
+    def fail(self):
+        raise RuntimeError("offline simulator failed")
+
+    monkeypatch.setattr(BaselineSession, "screen_nothing", fail)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        response = await client.post(
+            "/api/sessions", json=request("nsga", rounds=1).model_dump()
+        )
+        assert response.status_code == 201
+        sid = response.json()["session_id"]
+        stream = await asyncio.wait_for(
+            client.get(f"/api/sessions/{sid}/stream"), timeout=15
+        )
+        events = [
+            EVENT_ADAPTER.validate_json(line[6:])
+            for line in stream.text.splitlines()
+            if line.startswith("data: ")
+        ]
+        assert [event.type for event in events] == ["session.started", "session.failed"]
+        assert (
+            json.loads((data_root / "sessions" / sid / "session.json").read_text())[
+                "status"
+            ]
+            == "failed"
+        )

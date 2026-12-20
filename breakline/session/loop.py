@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Event as StopEvent
 from time import perf_counter
 from uuid import uuid4
 
@@ -29,6 +30,7 @@ from breakline.ai.proposer import (
     normalise_proposer_text,
     parse,
 )
+from breakline.baselines.common import SCHEMES_PER_ROUND, BaselineSession
 from breakline.config import get_settings
 from breakline.contracts import (
     Escalated,
@@ -51,7 +53,7 @@ from breakline.contracts import (
 )
 from breakline.impacts.metrics import BaselineState
 from breakline.impacts.score import rank_key
-from breakline.session.arms import resolve_arm
+from breakline.session.arms import LIVE_BASELINES, resolve_arm
 from breakline.session.pipeline import evaluate_schemes, run_baseline
 from breakline.session.store import SessionWriter
 from breakline.sites.sitepack import load
@@ -554,6 +556,63 @@ class _Session:
         self.writer.set_status("cancelled" if was_cancelled else "completed")
 
 
+async def _run_live_baseline(
+    info: SessionInfo,
+    store: Path,
+    started: Callable[[], None] | None,
+    cancelled: Callable[[], bool],
+) -> str:
+    """Use the existing seeded baseline runners with the API's session identity."""
+    site = await asyncio.to_thread(load, info.site_id)
+    event = site.events[info.brief.event_id]
+    arm = info.arm
+    session = BaselineSession(
+        store, info.brief, arm, info.title, site, event, info=info
+    )
+    session.writer.emit(SessionStarted(**_STAMP, session=info))
+    if started is not None:
+        started()
+    stop = StopEvent()
+
+    def should_stop() -> bool:
+        return stop.is_set() or cancelled()
+
+    def run() -> None:
+        try:
+            session.screen_nothing()
+            if should_stop():
+                session.finish_cancelled()
+                return
+            if arm.arm_id == "random":
+                from breakline.baselines.random_search import run_random as runner
+            else:
+                from breakline.baselines.nsga import run_nsga as runner
+            runner(
+                site,
+                info.brief,
+                event,
+                store,
+                sims=arm.rounds * SCHEMES_PER_ROUND,
+                seed=arm.seed,
+                session=session,
+                cancelled=should_stop,
+            )
+        except Exception as exc:
+            session.writer.emit(SessionFailed(**_STAMP, error=str(exc)))
+            session.writer.set_status("failed")
+
+    # Cancelling an asyncio task cannot stop a running thread. Keep this
+    # session active until its writer has finished the current round.
+    worker = asyncio.create_task(asyncio.to_thread(run))
+    try:
+        await asyncio.shield(worker)
+    except asyncio.CancelledError:
+        stop.set()
+        await worker
+        raise
+    return info.session_id
+
+
 async def run_session(
     request: SessionRequest,
     store: Path,
@@ -565,13 +624,16 @@ async def run_session(
     """Write a replay to the sessions root and return its ID, even on recorded failures."""
     settings = get_settings()
     arm = resolve_arm(request.arm, settings)
-    if arm.provider not in ("fireworks", "anthropic") or not arm.proposer_model:
+    baseline = arm.arm_id in LIVE_BASELINES
+    if not baseline and (
+        arm.provider not in ("fireworks", "anthropic") or not arm.proposer_model
+    ):
         raise ValueError("session run requires an AI arm and a proposer model")
     if not math.isfinite(arm.max_session_usd) or arm.max_session_usd < 0:
         raise ValueError("invalid session budget cap")
     if not (
         1 <= arm.strategists <= len(STRATEGISTS)
-        and 1 <= arm.schemes_per_call <= 8
+        and 1 <= arm.schemes_per_call <= (SCHEMES_PER_ROUND if baseline else 8)
         and arm.strategists * arm.schemes_per_call <= 16
         and arm.rounds >= 1
         and arm.verify_top >= 0
@@ -591,6 +653,8 @@ async def run_session(
             status="running",
             title=request.title,
         )
+    if baseline:
+        return await _run_live_baseline(info, store, started, cancelled)
     writer = SessionWriter(store, info)
     writer.emit(SessionStarted(**_STAMP, session=info))
     if started is not None:

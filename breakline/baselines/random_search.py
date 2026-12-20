@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import random
 import statistics
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -247,6 +248,8 @@ def run_random(
     *,
     sims: int = 128,
     seed: int = 0,
+    session: BaselineSession | None = None,
+    cancelled: Callable[[], bool] = lambda: False,
 ) -> Path:
     """Write the seeded random-search baseline session; returns its directory."""
     sampled = sample_schemes(site, sims, seed)
@@ -259,12 +262,15 @@ def run_random(
         verify_top=4,
         seed=seed,
     )
-    session = BaselineSession(
-        root, brief, arm, f"Random baseline (seed {seed})", site, event
-    )
-    session.start()
+    if session is None:
+        session = BaselineSession(
+            root, brief, arm, f"Random baseline (seed {seed})", site, event
+        )
+        session.start()
     candidates = []
     for round_ in range(1, rounds + 1):
+        if cancelled():
+            return session.finish_cancelled()
         start = (round_ - 1) * SCHEMES_PER_ROUND
         chunk = schemes[start : start + SCHEMES_PER_ROUND]
         session.begin_round(round_)
@@ -274,8 +280,9 @@ def run_random(
         )
         candidates.extend(records)
         session.end_round(round_, records)
+    if cancelled():
+        return session.finish_cancelled()
     shortlist = session.verify(candidates, arm.verify_top)
-    session.finish(shortlist)
     attempts = [
         {"scheme_id": item.scheme.scheme_id, "attempts": item.attempts}
         for item in sampled
@@ -289,4 +296,5 @@ def run_random(
     (session.path / "sampler.json").write_text(
         json.dumps(sampler, indent=1) + "\n", encoding="utf-8"
     )
+    session.finish(shortlist)
     return session.path

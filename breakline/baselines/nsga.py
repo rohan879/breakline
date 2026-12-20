@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -358,6 +359,8 @@ def run_nsga(
     seed: int = 0,
     arm_id: str = "nsga",
     initial: np.ndarray | None = None,
+    session: BaselineSession | None = None,
+    cancelled: Callable[[], bool] = lambda: False,
 ) -> Path:
     """Write the seeded NSGA-II baseline session; returns its directory.
 
@@ -375,7 +378,9 @@ def run_nsga(
         seed=seed,
     )
     title = f"{'Hybrid' if arm_id == 'hybrid' else 'NSGA-II'} baseline (seed {seed})"
-    session = BaselineSession(root, brief, arm, title, site, event)
+    standalone = session is None
+    if session is None:
+        session = BaselineSession(root, brief, arm, title, site, event)
     problem = Problem(n_var=N_GENES, n_obj=2, n_ieq_constr=3, xl=0.0, xu=1.0)
     if initial is None:
         algorithm = NSGA2(pop_size=SCHEMES_PER_ROUND, eliminate_duplicates=True)
@@ -388,10 +393,13 @@ def run_nsga(
     )
     rng = np.random.default_rng(seed)
     catalogue = template_catalogue(site)
-    session.start()
+    if standalone:
+        session.start()
     candidates: list[RunRecord] = []
     index = 0
     for round_ in range(1, generations + 1):
+        if cancelled():
+            return session.finish_cancelled()
         population = algorithm.ask()
         genes = np.asarray(population.get("X"), dtype=np.float64)
         repaired = [
@@ -418,6 +426,8 @@ def run_nsga(
         candidates.extend(records)
         session.end_round(round_, records)
         index += len(schemes)
+    if cancelled():
+        return session.finish_cancelled()
     shortlist = session.verify(candidates, arm.verify_top)
     session.finish(shortlist)
     return session.path

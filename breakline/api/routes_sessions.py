@@ -26,7 +26,7 @@ from breakline.contracts import (
     SessionInfo,
     SessionRequest,
 )
-from breakline.session.arms import resolve_arm
+from breakline.session.arms import LIVE_BASELINES, resolve_arm
 from breakline.session.loop import run_session
 from breakline.sites.sitepack import load
 
@@ -103,14 +103,19 @@ async def start_session(request: SessionRequest) -> SessionInfo:
         raise HTTPException(status_code=422, detail="invalid event ID")
     settings = get_settings()
     arm = resolve_arm(request.arm, settings)
-    if arm.provider not in ("fireworks", "anthropic") or not arm.proposer_model:
-        raise HTTPException(
-            status_code=422, detail="session requires an AI arm and a proposer model"
-        )
-    try:
-        require_provider_key(arm.provider, settings)
-    except ConfigError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from None
+    if arm.arm_id in LIVE_BASELINES:
+        if arm.rounds < 1:
+            raise HTTPException(status_code=422, detail="invalid round count")
+    else:
+        if arm.provider not in ("fireworks", "anthropic") or not arm.proposer_model:
+            raise HTTPException(
+                status_code=422,
+                detail="session requires an AI arm and a proposer model",
+            )
+        try:
+            require_provider_key(arm.provider, settings)
+        except ConfigError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from None
     info = _new_info(request, arm)
     active = _Active(session_id=info.session_id, task=None, info=info)
     ACTIVE = active
@@ -160,6 +165,11 @@ async def _sse(directory: Path):
             events, terminal = _read_events(directory)
         except FileNotFoundError:
             raise HTTPException(status_code=404, detail="not found") from None
+        # A baseline worker appends the terminal event just before it commits
+        # session.json. Don't let a client race that final status update.
+        active = ACTIVE
+        if terminal and active and active.session_id == directory.name and active.task:
+            await asyncio.wait({active.task})
         for event in events[sent:]:
             yield f"data: {event.model_dump_json()}\n\n"
             last_output = time.monotonic()

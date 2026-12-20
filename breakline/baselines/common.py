@@ -91,26 +91,31 @@ class BaselineSession:
         title: str,
         site: SitePack,
         event: Event,
+        *,
+        info: SessionInfo | None = None,
     ):
         self._site = site
         self._event = event
         self._brief = brief
         self._uplift = brief.climate_uplift_pct
         self._arm = arm
-        created = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
-        session_id = f"{brief.site_id}-{arm.arm_id}-{created}-{secrets.token_hex(2)}"
-        info = SessionInfo(
-            session_id=session_id,
-            created_utc=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
-            site_id=brief.site_id,
-            brief=brief,
-            arm=arm,
-            status="running",
-            title=title,
-        )
+        if info is None:
+            created = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
+            session_id = (
+                f"{brief.site_id}-{arm.arm_id}-{created}-{secrets.token_hex(2)}"
+            )
+            info = SessionInfo(
+                session_id=session_id,
+                created_utc=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+                site_id=brief.site_id,
+                brief=brief,
+                arm=arm,
+                status="running",
+                title=title,
+            )
         self._info = info
         self.writer = SessionWriter(root, info)
-        self.path = root / session_id
+        self.path = root / info.session_id
         self._records: list[RunRecord] = []
         self._round_records: list[RunRecord] = []
         self._rounds = 0
@@ -135,6 +140,10 @@ class BaselineSession:
     def start(self) -> None:
         """Emit session.started and the screen-window b-nothing baseline."""
         self.writer.emit(SessionStarted(**_STAMP, session=self._info))
+        self.screen_nothing()
+
+    def screen_nothing(self) -> None:
+        """Compute the initial baseline after the session has been announced."""
         record, data, base = run_baseline(
             self._site, self._event, "screen", self._uplift
         )
@@ -250,11 +259,23 @@ class BaselineSession:
                 verified.append(self.complete(record, data, None))
         return [record.run_id for record in _ranked(verified)]
 
-    def finish(self, shortlist: list[str]) -> None:
+    def finish_cancelled(self) -> Path:
+        shortlist = [
+            record.run_id
+            for record in _ranked(self._round_records)
+            if record.simulated
+            and record.metrics is not None
+            and record.metrics.feasible
+        ]
+        self.finish(shortlist[: self._arm.verify_top], cancelled=True)
+        return self.path
+
+    def finish(self, shortlist: list[str], *, cancelled: bool = False) -> None:
         self.writer.emit(
             SessionCompleted(
                 **_STAMP,
                 shortlist=shortlist,
+                cancelled=cancelled,
                 totals=SessionTotals(
                     runs=len(self._records),
                     rounds=self._rounds,
@@ -267,4 +288,4 @@ class BaselineSession:
                 ),
             )
         )
-        self.writer.set_status("completed")
+        self.writer.set_status("cancelled" if cancelled else "completed")
