@@ -269,7 +269,7 @@ export function SwipeHandle({ splitPx, onSplit }: { splitPx: number; onSplit: (p
     <>
       <div className="pointer-events-none fixed inset-y-0 w-px bg-paper/90" style={{ left: splitPx }} aria-hidden />
       <button type="button" aria-label="Drag to compare with and without your line (arrow keys move it)"
-        className="fixed top-[66%] grid h-11 w-11 -translate-x-1/2 place-items-center rounded-full bg-paper text-abyss shadow-lg"
+        className="pointer-events-auto fixed top-[66%] grid h-11 w-11 -translate-x-1/2 place-items-center rounded-full bg-paper text-abyss shadow-lg"
         style={{ left: splitPx }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);

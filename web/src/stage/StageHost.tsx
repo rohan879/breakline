@@ -4,7 +4,7 @@ import { dataSource } from "../datasource";
 import { BuildingLens } from "./Lens";
 import type { StageScene } from "./scene";
 import { loadSite, type LoadStep } from "./site";
-import { useStageSite } from "./layers";
+import { useStageInput, useStageSite } from "./layers";
 import { useSetStage } from "./StageProvider";
 
 type HostState =
@@ -61,6 +61,30 @@ export function StageHost({ siteId, siteName, paused }: { siteId: string | null;
     scene?.setPaused(paused);
   }, [scene, paused]);
 
+  const leftPan = useStageInput((s) => s.leftPan);
+  useEffect(() => {
+    scene?.setLeftPan(leftPan);
+  }, [scene, leftPan]);
+
+  // Reset view shows once the user has moved the camera; R does the same.
+  const [moved, setMoved] = useState(false);
+  useEffect(() => {
+    if (scene === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target;
+      const typing = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable);
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || (e.key !== "r" && e.key !== "R")) return;
+      if (scene.userMoved) void scene.resetView();
+    };
+    window.addEventListener("keydown", onKey);
+    const off = scene.subscribe(() => setMoved(scene.userMoved));
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      off();
+      setMoved(false);
+    };
+  }, [scene]);
+
   return (
     <>
       <div
@@ -70,6 +94,16 @@ export function StageHost({ siteId, siteName, paused }: { siteId: string | null;
         aria-hidden="true"
       />
       {scene !== null && !paused && <BuildingLens scene={scene} />}
+      {scene !== null && !paused && moved && (
+        <button
+          type="button"
+          onClick={() => void scene.resetView()}
+          title="Fly back to this chapter's view (R)"
+          className="glass animate-condense fixed right-12 bottom-4 z-20 px-4 py-1.5 text-ui text-paper hover:text-lumen"
+        >
+          Reset view
+        </button>
+      )}
       {state.kind === "loading" && siteId !== null && (
         <div className="pointer-events-none fixed inset-0 z-30 grid place-items-center backdrop-blur-md">
           <div role="status" className="glass-dense animate-condense w-[400px] px-10 py-8 text-center">

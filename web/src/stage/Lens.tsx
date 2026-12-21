@@ -61,17 +61,25 @@ export function BuildingLens({ scene }: { scene: StageScene }) {
       if (raf === 0) raf = requestAnimationFrame(pick);
     };
     const onLeave = () => setHover(null);
+    // A drag moves the camera; only a still click pins.
+    let down: { x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      down = { x: e.clientX, y: e.clientY };
+    };
     const onClick = (e: MouseEvent) => {
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
       const id = scene.pickBuilding(e.clientX, e.clientY);
       setPinned(id === null ? null : { id, side: scene.sideAt(e.clientX) });
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPinned(null);
+    canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerleave", onLeave);
     canvas.addEventListener("click", onClick);
     window.addEventListener("keydown", onKey);
     return () => {
       cancelAnimationFrame(raf);
+      canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerleave", onLeave);
       canvas.removeEventListener("click", onClick);

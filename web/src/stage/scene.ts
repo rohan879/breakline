@@ -6,6 +6,7 @@
  * x0, y = m AOD (true scale), z south of grid y_top.
  */
 import * as THREE from "three";
+import { MapControls } from "three/examples/jsm/controls/MapControls.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { Pass } from "three/examples/jsm/postprocessing/Pass.js";
@@ -35,6 +36,10 @@ const DRAW_DEPTH_M = 0.05;
 const KINDLE_S = MOTION.kindle / 1000;
 const MAX_PIXEL_RATIO = 1.5;
 const TARGET_FPS = 45;
+// User camera limits; a shot outside them widens them while it is home.
+const MAX_POLAR = THREE.MathUtils.degToRad(80);
+const MIN_DISTANCE_M = 150;
+const MAX_DISTANCE_SPANS = 2;
 
 const SKY = { haze: "#9fb4ba", zenith: "#2d4651", glow: "#f3c99a" };
 const SUN = { az: 150, el: 14, color: "#ffdcb4", intensity: 2.6 };
@@ -208,6 +213,7 @@ export class StageScene implements Stage {
   private readonly scene = new THREE.Scene();
   private readonly camera: THREE.PerspectiveCamera;
   private readonly target = new THREE.Vector3();
+  private readonly controls: MapControls;
   private readonly demRaster: { data: Float32Array; rows: number; cols: number; dx: number };
   private waterGrid!: ReturnType<StageScene["computeWaterGrid"]>;
   private readonly channelDepth: Float32Array;
@@ -226,6 +232,11 @@ export class StageScene implements Stage {
   private mainLayer: StageLayer | null = null;
   private compare: CompareSpec = null;
   private shot: ShotName | null = null;
+  /** The last named shot flown to: where Reset view returns. */
+  private homeShot: ShotName = "arrival";
+  private moved = false;
+  /** Pose when the current user input began; cleared once it moves the camera or a flight starts. */
+  private inputFrom: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private tween: Tween | null = null;
   private dim = { from: 0, to: 0, start: 0 };
   private mistOpacity = { from: 0, to: 0, start: 0 };
@@ -346,7 +357,9 @@ export class StageScene implements Stage {
     // Camera
     const start = shotPose("arrival", this.siteFrame());
     this.camera = new THREE.PerspectiveCamera(start.fov, 1, 5, 20000);
+    this.controls = this.makeControls(canvas);
     this.applyPose(start);
+    this.fitLimits(start);
     this.shot = "arrival";
     this.mistOpacity = { from: 1, to: 1, start: 0 };
 
@@ -376,6 +389,8 @@ export class StageScene implements Stage {
 
   setCompare(c: CompareSpec): void {
     this.compare = c;
+    // Twin halves each show the whole view, so the cursor's ray isn't the full-canvas one.
+    this.controls.zoomToCursor = c?.mode !== "twin";
     const [a, b] = this.sides;
     if (c === null) {
       if (this.mainLayer) this.applyLayer(a, this.mainLayer);
@@ -407,6 +422,11 @@ export class StageScene implements Stage {
     const now = performance.now();
     this.mistOpacity = { from: this.currentMist(now), to: name === "arrival" ? 1 : 0, start: now };
     this.shot = name;
+    if (name !== null) this.homeShot = name;
+    // A named shot is home; a pose (e.g. "Show" on a map pin) leaves the chapter's shot to return to.
+    this.moved = name === null;
+    this.inputFrom = null;
+    this.fitLimits(to);
     this.tween?.resolve();
     const duration = this.reduced ? 0 : (ms ?? timing.ms);
     if (duration <= 0) {
@@ -518,10 +538,27 @@ export class StageScene implements Stage {
     return this.fpsValue;
   }
 
+  /** Whether the camera is away from the current chapter's shot (user input or a "Show" flight). */
+  get userMoved(): boolean {
+    return this.moved;
+  }
+
+  /** Fly back to the current chapter's shot. */
+  resetView(): Promise<void> {
+    return this.flyTo(this.homeShot, MOTION.fly);
+  }
+
+  /** Left-drag pans; off while a chapter uses left clicks on the ground (drawing a line). */
+  setLeftPan(on: boolean): void {
+    this.controls.mouseButtons.LEFT = on ? THREE.MOUSE.PAN : null;
+    this.controls.touches.ONE = on ? THREE.TOUCH.PAN : null;
+  }
+
   /** Stop rendering while a full-screen view with its own canvas is open. */
   setPaused(paused: boolean): void {
     if (this.paused === paused) return;
     this.paused = paused;
+    this.controls.enabled = !paused;
     if (!paused && !this.disposed) {
       this.lastNow = 0;
       this.raf = requestAnimationFrame(this.frame);
@@ -532,6 +569,7 @@ export class StageScene implements Stage {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
     this.resizeObserver.disconnect();
+    this.controls.dispose();
     this.tween?.resolve();
     disposeTree(this.scene);
     this.sides.forEach((s) => {
@@ -1244,6 +1282,54 @@ if(vH>0.5){ float s=step(0.5,fract((vWp.x+vWp.z+vWp.y)/2.6)); diffuseColor.rgb=m
 
   // -------------------------------------------------------------- camera
 
+  /** Wheel zooms to the cursor, left-drag pans, right- or Ctrl/⌘-drag rotates; shares `target`. */
+  private makeControls(canvas: HTMLCanvasElement): MapControls {
+    const c = new MapControls(this.camera, canvas);
+    c.target = this.target;
+    c.enableDamping = !this.reduced;
+    c.dampingFactor = 0.08;
+    c.zoomToCursor = true;
+    // Any input cancels a flight; only real movement (not a still click) counts as moved.
+    c.addEventListener("start", () => {
+      const t = this.tween;
+      this.tween = null;
+      t?.resolve();
+      this.inputFrom = { position: this.camera.position.clone(), target: this.target.clone() };
+    });
+    c.addEventListener("change", () => {
+      const from = this.inputFrom;
+      if (from === null || this.tween !== null) return;
+      if (this.camera.position.distanceTo(from.position) > 0.5 || this.target.distanceTo(from.target) > 0.5) {
+        this.moved = true;
+        this.inputFrom = null;
+      }
+    });
+    return c;
+  }
+
+  /** Distance and tilt limits, widened to include a shot's pose so update() never snaps it. */
+  private fitLimits(p: Pose): void {
+    const offset = new THREE.Vector3(...p.position).sub(new THREE.Vector3(...p.target));
+    const d = offset.length();
+    const polar = Math.acos(THREE.MathUtils.clamp(offset.y / d, -1, 1));
+    const c = this.controls;
+    c.minDistance = Math.min(MIN_DISTANCE_M, d);
+    c.maxDistance = Math.max(MAX_DISTANCE_SPANS * Math.max(this.width, this.height), d);
+    c.maxPolarAngle = Math.max(MAX_POLAR, polar);
+  }
+
+  /** Keep the pan target over the site, moving the camera with it. */
+  private clampTarget(): void {
+    const t = this.target;
+    const x = THREE.MathUtils.clamp(t.x, 0, this.width);
+    const z = THREE.MathUtils.clamp(t.z, 0, this.height);
+    if (x === t.x && z === t.z) return;
+    this.camera.position.x += x - t.x;
+    this.camera.position.z += z - t.z;
+    t.x = x;
+    t.z = z;
+  }
+
   private applyPose(p: Pose): void {
     this.camera.position.set(...p.position);
     this.target.set(...p.target);
@@ -1435,6 +1521,9 @@ if(vH>0.5){ float s=step(0.5,fract((vWp.x+vWp.z+vWp.y)/2.6)); diffuseColor.rgb=m
     this.clockS += dt;
     this.timeUniform.value = now / 1000;
     this.measureFps(now);
+    // Controls first (damping decays even mid-flight); a running flight then owns the pose.
+    this.controls.update(dt);
+    this.clampTarget();
     this.stepTween(now);
     const ripple = this.reduced ? 3.7 : 3.7 + this.clockS * 0.05;
     for (const s of this.sides) s.water.material.uniforms.t!.value = ripple;

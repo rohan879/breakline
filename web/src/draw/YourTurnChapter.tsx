@@ -5,6 +5,7 @@ import type { Diagnostic, RunRecord } from "../contracts";
 import { dataSource } from "../datasource";
 import { ApiError } from "../datasource/shared";
 import type { DecodedFrames } from "../datasource/types";
+import { useStageInput } from "../stage/layers";
 import { useStage } from "../stage/StageProvider";
 import type { BuildingState, Stage, StageLine, XY } from "../stage/types";
 import { adhocFrames, loadSandboxData, type SandboxData } from "./data";
@@ -141,6 +142,12 @@ function Sandbox({ stage, data }: { stage: Stage | null; data: SandboxData }) {
   const issueLines = new Set(issues.map((i) => i.lineId));
   const chosen = templates.filter((t) => selection[t.id] !== undefined);
   const chosenRaise = chosen.map((t) => selection[t.id]!);
+
+  // Left clicks add points while drawing, so left-drag doesn't pan (wheel and right-drag still do).
+  useEffect(() => {
+    useStageInput.setState({ leftPan: !editing });
+    return () => useStageInput.setState({ leftPan: true });
+  }, [editing]);
 
   // The stage while making a scheme: where water reached with no defence, the
   // existing defences (strengthen mode) or your lines (draw mode).

@@ -9,6 +9,9 @@ export const useStageSite = create<{ site: SiteData | null; setSite: (site: Site
   setSite: (site) => set({ site }),
 }));
 
+/** Camera input a chapter can restrict: off while left clicks on the ground draw a line. */
+export const useStageInput = create<{ leftPan: boolean }>(() => ({ leftPan: true }));
+
 /** The river in its channel, no event water, every building neutral. */
 export const RIVER_LAYER: StageLayer = { depth: null, buildings: new Map(), lines: [] };
 
