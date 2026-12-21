@@ -33,7 +33,7 @@ def test_estimate_prompt_tokens_from_text_length() -> None:
 
 @pytest.mark.parametrize("cap", ["session", "daily"])
 def test_bewdley_prompt_underestimate_cannot_fit_under_cap(tmp_path, cap):
-    # P1-D3: ~7,284 prompt chars and 3,798 billed Fireworks input tokens.
+    # Measured: ~7,284 prompt chars and 3,798 billed Fireworks input tokens.
     # With the 3,000 output allowance, the old chars/4 estimate was $0.005183,
     # but measured input + maximum output would cost $0.00592425.
     limits = {"max_session_usd" if cap == "session" else "daily_usd": 0.0055}

@@ -1,4 +1,4 @@
-"""Raw data fetchers for EA and OS sources (SITES §2–3, P0-B2)."""
+"""Raw data fetchers for EA and OS sources."""
 
 from __future__ import annotations
 

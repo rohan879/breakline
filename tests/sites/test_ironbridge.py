@@ -1,4 +1,4 @@
-"""Tests for the Ironbridge site pack and config (SITES §6, P3-B1)."""
+"""Tests for the Ironbridge site pack and config."""
 
 from __future__ import annotations
 

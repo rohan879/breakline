@@ -28,7 +28,7 @@ def build_areas(
 ) -> tuple[dict[str, Any], list[AreaInfo]]:
     """Read ``config/<site>_areas.geojson`` and compute counts and chainages.
 
-    A missing file yields no areas (P1-B2 supplies the Bewdley areas file).
+    A missing file yields no areas.
     """
     empty = {"type": "FeatureCollection", "features": []}
     if areas_path is None or not Path(areas_path).is_file():

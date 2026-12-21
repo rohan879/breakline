@@ -1,4 +1,4 @@
-"""Tests for the cost calibration check (IMPACTS §4, P2-B3)."""
+"""Tests for the cost calibration check."""
 
 from __future__ import annotations
 

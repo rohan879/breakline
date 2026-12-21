@@ -117,7 +117,6 @@ def run(
 ) -> None:
     """Run one simulation."""
     if out is not None:
-        # The frame codec lands in P1-A3.
         not_implemented()
     site = _load_site_or_exit(site_id)
     ev = _event_or_exit(site, event)

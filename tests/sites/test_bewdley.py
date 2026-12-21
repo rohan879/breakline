@@ -1,4 +1,4 @@
-"""Tests for the Bewdley site pack and build steps (SITES §4, §8, P1-B1)."""
+"""Tests for the Bewdley site pack and build steps."""
 
 from __future__ import annotations
 
@@ -1055,7 +1055,7 @@ def test_build_areas_missing_file_is_empty(tmp_path: Path) -> None:
     assert geojson["features"] == []
 
 
-# ---------- Bewdley areas (P1-B2, SITES §5) ----------
+# ---------- Bewdley areas ----------
 
 
 def _area_polygons() -> dict[str, object]:

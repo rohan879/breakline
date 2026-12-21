@@ -1,4 +1,4 @@
-"""Offline checks for the P0-D2 request and measurement contracts."""
+"""Offline checks for the LLM request and measurement contracts."""
 
 import json
 from contextlib import nullcontext

@@ -8,7 +8,6 @@ web/dist/
 .env
 .claude/settings.local.json
 .claude/commands/
-spikes/breakline/work/
 __pycache__/
 *.py[cod]
 .pytest_cache/

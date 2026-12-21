@@ -1,4 +1,4 @@
-"""Site build pipeline (SITES §4, P1-B1)."""
+"""Site build pipeline."""
 
 from __future__ import annotations
 

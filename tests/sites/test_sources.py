@@ -1,4 +1,4 @@
-"""Tests for the raw data fetchers (SITES §2–3, P0-B2)."""
+"""Tests for the raw data fetchers."""
 
 from __future__ import annotations
 

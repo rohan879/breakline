@@ -407,7 +407,7 @@ def test_manual_requires_participant(tmp_path: Path, monkeypatch) -> None:
 
 @pytest.mark.skipif(
     not VERIFY_IMPLEMENTED,
-    reason="breakline verify lands in A's P2-A2",
+    reason="breakline verify is not available",
 )
 def test_manual_session_passes_verify(tmp_path: Path, monkeypatch) -> None:
     first, outside, third = _write_schemes(tmp_path)

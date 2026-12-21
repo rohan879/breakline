@@ -1,4 +1,4 @@
-// Evidence contract types come from the generated contracts (P3-D1). The
+// Evidence contract types come from the generated contracts. The
 // normalised views below only widen fields the contract requires, because a
 // partially filled summary.json may omit them before a section is generated.
 

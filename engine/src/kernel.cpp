@@ -10,7 +10,7 @@ extern "C" {
 }
 
 // Local-inertia finite volumes, unit-width discharges. Two Newton iterations
-// for cbrt. Numerics are identical to spikes/breakline/fast.cpp (ENGINE §2).
+// for cbrt. Numerics are identical to the reference kernel in tests/reference/.
 static inline float flux(float z1, float z2, float a, float b, float q,
                          float prev, float next, float transverse, float dt,
                          float dx, float rough) {

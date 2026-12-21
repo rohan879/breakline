@@ -412,7 +412,7 @@ def test_isolated_cell_above_active_max_z_stays_dry() -> None:
     assert abs(res.stats[0]) < 1e-3
 
 
-# --- Edge cases named in P1-A1 ---
+# --- Edge cases ---
 
 
 def test_inflow_enters_dry_high_cells() -> None:

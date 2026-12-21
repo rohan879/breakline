@@ -412,7 +412,7 @@ def test_feasibility_rules() -> None:
     m, diags = evaluate(site, brief_allow, compiled, out2, base)
     assert m.properties_newly_flooded == 2
     assert m.feasible
-    # Diagnostics are now produced (P2-B1); these are only warnings.
+    # Diagnostics are produced; these are only warnings.
     assert {d.code for d in diags} == {"no_benefit", "transfers_flooding"}
     assert all(d.severity == "warning" for d in diags)
 

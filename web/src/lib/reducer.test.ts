@@ -208,7 +208,7 @@ describe("session reducer", () => {
     expect(JSON.stringify(start)).toBe(snapshot);
   });
 
-  it("reduces the recorded tiny fixture (P1-D2)", () => {
+  it("reduces the recorded tiny fixture", () => {
     const view = reduceAll(loadRecordedFixture());
 
     expect(view.info?.session_id).toBe("tiny-fixture");

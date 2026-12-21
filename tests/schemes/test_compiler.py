@@ -800,7 +800,7 @@ def test_compile_six_elements_on_tiny(tiny) -> None:
 def test_compile_six_elements_on_bewdley_under_30ms() -> None:
     pack_dir = sitepack.SITEPACKS_ROOT / "bewdley"
     if not (pack_dir / "manifest.json").exists():
-        pytest.skip("Bewdley site pack not built yet (P1-B1)")
+        pytest.skip("Bewdley site pack not built")
     import time
 
     site = sitepack.load("bewdley")
