@@ -45,7 +45,7 @@ A round turns a brief into 16 checked schemes:
 5. **Emit.** Events and compressed frames are written; the UI animates the results. Failed schemes carry the reason they failed into the next round's prompt.
 6. **Verify.** After the last round, the top schemes are re-simulated on the full 48-hour event window before they enter the shortlist.
 
-Measured engine speed for step 3 (Bewdley, 16 schemes, screen window, 5 repetitions) is a median of **3.342 s** (p95 3.367 s) on a 24-core AMD Ryzen AI 9 HX PRO 370; the other machines tested range from 6.685 s to 15.611 s. The target was ≤ 3.0 s on an 8-core laptop, which was not met (claim C2, [BENCHMARKS.md](BENCHMARKS.md)). End-to-end round time is a target of ≤ 6 s with Ultra-fast (estimated budget; benchmark sessions for C3/C4 are pending).
+Measured engine speed for step 3 (Bewdley, 16 schemes, screen window, 5 repetitions) is a median of **3.342 s** (p95 3.367 s) on a 24-core AMD Ryzen AI 9 HX PRO 370; the other machines tested range from 6.685 s to 15.611 s. The target was ≤ 3.0 s on an 8-core laptop, which was not met (claim C2, [BENCHMARKS.md](BENCHMARKS.md)). End-to-end round time is a target of ≤ 6 s with Ultra-fast (an estimated budget; the C3/C4 benchmark sessions were not run for this submission).
 
 ## Components
 

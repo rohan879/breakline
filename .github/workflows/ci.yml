@@ -1,7 +1,6 @@
 name: CI
 
-# Actions minutes are limited on this private repo, and macOS runners cost
-# about 10x Linux: PRs run once (no branch push), and macOS runs only on main.
+# PRs run once (no branch push) on Linux; macOS runs only on pushes to main.
 on:
   push:
     branches: [main]
@@ -17,8 +16,6 @@ jobs:
         os: ${{ github.event_name == 'push' && fromJSON('["ubuntu-latest", "macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
-      - name: Remove internal docs
-        run: rm -rf docs
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
@@ -51,8 +48,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Remove internal docs
-        run: rm -rf docs
       - name: Set up Node
         if: hashFiles('web/package-lock.json') != ''
         uses: actions/setup-node@v4
@@ -84,8 +79,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Remove internal docs
-        run: rm -rf docs
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

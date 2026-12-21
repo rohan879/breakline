@@ -72,7 +72,7 @@ The app is a five-chapter story over one persistent 3D stage of the town.
 
 3. **AI search** — set a brief (budget, priority areas, maximum newly flooded properties, maximum downstream rise) and watch the AI propose 16 schemes per round for up to 8 rounds. Each tile shows a verdict and the top reason it failed; the best feasible scheme and its provenance open in "Under the hood".
 4. **Race** — the same brief and the same clock: Ultra-fast against Standard. The target is the lower of the two best feasible scores.
-5. **Evidence** — does the simulator reproduce the recorded flood; does the 6 h screening run agree with the full 48 h run; how long one flood takes; what the AI actually found; and the batch speed, robustness and cost benchmarks once their run completes. Every number links to its source file in this repository.
+5. **Evidence** — does the simulator reproduce the recorded flood; does the 6 h screening run agree with the full 48 h run; how long one flood takes; and what the AI actually found. Every number links to its source file in this repository.
 
    ![Evidence chapter: a plan view of Bewdley with the simulated maximum flood extent in blue and the recorded November 2000 outline as a white dashed line, beside cards for CSI 0.83 (with the flat-plane caveat), the 6 h against 48 h check, the 1.69 s median simulation time and what the AI found: 1 of 46, 0 of 51 and 31 of 128.](media/evidence.jpg)
 

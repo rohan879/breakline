@@ -1,6 +1,6 @@
 # Benchmarks and claims
 
-What Breakline claims, what the committed results show, and how to reproduce them. Every number below is copied from `bench/results/summary.json` and `bench/results/REPORT.md`, which `uv run breakline bench report` regenerates from the committed result files in `bench/results/`. The report header for this version records `git_sha` `520d684819d89080e6d7322739cadafd4f2ae94d` and `generated_utc` `2026-12-21T01:36:08.577046Z`.
+What Breakline claims, what the committed results show, and how to reproduce them. Every number below comes from `bench/results/summary.json` and `bench/results/REPORT.md`, which `uv run breakline bench report` regenerates from the committed result files in `bench/results/`. Where the generated report says "pending", that benchmark was not run, and this page says "not measured for this submission". The report was generated at `2026-12-21T01:36:08Z`.
 
 ## Claims C1–C7
 
@@ -47,12 +47,12 @@ The November 2000 Bewdley event passes the CSI ≥ 0.60 rule. The flat plane sco
 
 16 schemes simulated in parallel on the Bewdley screen window, 5 repetitions per host. Hardware is stated for every timing.
 
-| Site | Host | CPU | Cores | n | Window | Median (s) | p95 (s) |
-|---|---|---|---:|---:|---|---:|---:|
-| bewdley | 192.168.1.9 | Apple M1 Pro | 8 | 16 | screen | 10.433 | 11.019 |
-| bewdley | Bhandari | Intel(R) Core(TM) Ultra 9 285H | 16 | 16 | screen | 6.685 | 7.409 |
-| bewdley | Dhruvs-MacBook-Air.local | Apple M1 | 8 | 16 | screen | 15.611 | 17.082 |
-| bewdley | nixos | AMD Ryzen AI 9 HX PRO 370 w/ Radeon 890M | 24 | 16 | screen | 3.342 | 3.367 |
+| Site | CPU | Cores | n | Window | Median (s) | p95 (s) |
+|---|---|---:|---:|---|---:|---:|
+| bewdley | Apple M1 Pro | 8 | 16 | screen | 10.433 | 11.019 |
+| bewdley | Intel(R) Core(TM) Ultra 9 285H | 16 | 16 | screen | 6.685 | 7.409 |
+| bewdley | Apple M1 | 8 | 16 | screen | 15.611 | 17.082 |
+| bewdley | AMD Ryzen AI 9 HX PRO 370 w/ Radeon 890M | 24 | 16 | screen | 3.342 | 3.367 |
 
 The target was a median ≤ 3.0 s on an 8-core laptop. The fastest host tested (24 cores) reached 3.342 s; the two 8-core machines reached 10.433 s and 15.611 s. C2 does not hold.
 
@@ -108,7 +108,7 @@ C6: **not measured for this submission.** The 3-seed benchmark was not run befor
 
 ## Cost
 
-Cost calibration: computed £20,100,000 vs reference £29,000,000 (factor 6.0, within True). LLM cost by arm: not measured for this submission.
+Cost calibration: the screening cost model prices all of Bewdley's Environment Agency defence assets at £20,100,000 (urban riverside factor 6.0) against an out-turn cost of £29,000,000. That is 31% low, inside the ±35% tolerance. LLM cost by arm: not measured for this submission.
 
 ## C7: user-value trial
 
