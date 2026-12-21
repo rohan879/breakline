@@ -1,0 +1,233 @@
+{
+  "generated_utc": "2026-12-21T01:21:20.061139Z",
+  "git_sha": "e9255c299b86eaa0a965727112bfec6b9ac31e5b",
+  "validation": [
+    {
+      "site_id": "bewdley",
+      "event_id": "nov2000",
+      "window": "full",
+      "csi": 0.8260068439062911,
+      "hit_rate": 0.9833907865872767,
+      "far": 0.1623064602242392,
+      "bias": 1.1739266687558758,
+      "gauge_peak_error_m": 0.4480054016113293,
+      "mass_error_pct": 0.00024030999287927963,
+      "plane_csi": 0.8529079616036138,
+      "image": "evidence/validation_bewdley_nov2000.png"
+    },
+    {
+      "site_id": "bewdley",
+      "event_id": "nov2000",
+      "window": "screen",
+      "csi": 0.8260068439062911,
+      "hit_rate": 0.9833907865872767,
+      "far": 0.1623064602242392,
+      "bias": 1.1739266687558758,
+      "gauge_peak_error_m": 0.4479329223632824,
+      "mass_error_pct": 0.02491613089838831,
+      "plane_csi": 0.8529079616036138,
+      "image": "evidence/validation_bewdley_nov2000.png"
+    },
+    {
+      "site_id": "bewdley",
+      "event_id": "oct1998",
+      "window": "full",
+      "csi": 0.6314176245210728,
+      "hit_rate": 0.7820310028472003,
+      "far": 0.23372597644141352,
+      "bias": 1.0205631129389434,
+      "gauge_peak_error_m": 0.6115118408203131,
+      "mass_error_pct": 8.733966223074825e-05,
+      "plane_csi": 0.6067447045707915,
+      "image": "evidence/validation_bewdley_oct1998.png"
+    },
+    {
+      "site_id": "bewdley",
+      "event_id": "oct1998",
+      "window": "screen",
+      "csi": 0.6314176245210728,
+      "hit_rate": 0.7820310028472003,
+      "far": 0.23372597644141352,
+      "bias": 1.0205631129389434,
+      "gauge_peak_error_m": 0.6115442657470709,
+      "mass_error_pct": 0.009523459050195545,
+      "plane_csi": 0.6067447045707915,
+      "image": "evidence/validation_bewdley_oct1998.png"
+    },
+    {
+      "site_id": "ironbridge",
+      "event_id": "nov2000",
+      "window": "full",
+      "csi": 0.5165476963011032,
+      "hit_rate": 0.9165227403569373,
+      "far": 0.45795028941096355,
+      "bias": 1.690846286701209,
+      "gauge_peak_error_m": null,
+      "mass_error_pct": 0.00012022299843962843,
+      "plane_csi": 0.5781544256120528,
+      "image": "evidence/validation_ironbridge_nov2000.png"
+    },
+    {
+      "site_id": "ironbridge",
+      "event_id": "nov2000",
+      "window": "screen",
+      "csi": 0.5165476963011032,
+      "hit_rate": 0.9165227403569373,
+      "far": 0.45795028941096355,
+      "bias": 1.690846286701209,
+      "gauge_peak_error_m": null,
+      "mass_error_pct": 0.015768508533980184,
+      "plane_csi": 0.5781544256120528,
+      "image": "evidence/validation_ironbridge_nov2000.png"
+    }
+  ],
+  "engine": [
+    {
+      "site_id": "bewdley",
+      "host": "192.168.1.9",
+      "cpu": "Apple M1 Pro",
+      "cores": 8,
+      "n": 16,
+      "window": "screen",
+      "median_s": 10.432590625001467,
+      "p95_s": 11.019188300399765
+    },
+    {
+      "site_id": "bewdley",
+      "host": "Bhandari",
+      "cpu": "Intel(R) Core(TM) Ultra 9 285H",
+      "cores": 16,
+      "n": 16,
+      "window": "screen",
+      "median_s": 6.685417438000002,
+      "p95_s": 7.408847110800002
+    },
+    {
+      "site_id": "bewdley",
+      "host": "Dhruvs-MacBook-Air.local",
+      "cpu": "Apple M1",
+      "cores": 8,
+      "n": 16,
+      "window": "screen",
+      "median_s": 15.61064687499993,
+      "p95_s": 17.08237851619999
+    },
+    {
+      "site_id": "bewdley",
+      "host": "nixos",
+      "cpu": "AMD Ryzen AI 9 HX PRO 370 w/ Radeon 890M",
+      "cores": 24,
+      "n": 16,
+      "window": "screen",
+      "median_s": 3.3424509839969687,
+      "p95_s": 3.3669368506001773
+    }
+  ],
+  "ai_contribution": [],
+  "speed": [],
+  "llm_micro": [],
+  "robustness": [],
+  "verification": [],
+  "cost_calibration": {
+    "computed_gbp": 20100000.0,
+    "reference_gbp": 29000000.0,
+    "factor": 6.0,
+    "within": true
+  },
+  "hydraulic_checks": [
+    {
+      "check": "ea_before_2010_protected_registered_screen",
+      "event_id": "nov2000",
+      "value": 0,
+      "reference": 174,
+      "note": "screen window; asset 164677 registered crest 22.30 m overtopped by 0.51 m; Severnside N+S protected 0 of 81; newly flooded 48 (27 in Load Street); 0/174 protected, not consistent"
+    },
+    {
+      "check": "ea_before_2010_protected_override_screen",
+      "event_id": "nov2000",
+      "value": 81,
+      "reference": 174,
+      "note": "screen window; assumption: demountable panels on asset 164677 wall raise crest 22.30 to 23.30 m; Severnside N+S protected 81 of 81; newly flooded 21; Severnside fully dry from 22.78 m (0.52 m margin); 81/174 = 0.47, just outside the factor-2 band (87-348) because the 8 m areas undercount"
+    },
+    {
+      "check": "ea_all_assets_protected_override_screen",
+      "event_id": "nov2000",
+      "value": 107,
+      "reference": 174,
+      "note": "screen window; all 17 EA assets with asset 164677 crest override 23.30 m; Severnside N+S protected 81 of 81; newly flooded 22"
+    },
+    {
+      "check": "ea_before_2010_protected_registered_full",
+      "event_id": "nov2000",
+      "value": 0,
+      "reference": 174,
+      "note": "full window; asset 164677 registered crest 22.30 m overtopped by 0.51 m; Severnside N+S protected 0 of 81; newly flooded 48 (27 in Load Street); 0/174 protected, not consistent"
+    },
+    {
+      "check": "ea_before_2010_protected_override_full",
+      "event_id": "nov2000",
+      "value": 81,
+      "reference": 174,
+      "note": "full window; assumption: demountable panels on asset 164677 wall raise crest 22.30 to 23.30 m; Severnside N+S protected 81 of 81; newly flooded 21; Severnside fully dry from 22.78 m (0.52 m margin); 81/174 = 0.47, just outside the factor-2 band (87-348) because the 8 m areas undercount"
+    },
+    {
+      "check": "ea_all_assets_protected_override_full",
+      "event_id": "nov2000",
+      "value": 107,
+      "reference": 174,
+      "note": "full window; all 17 EA assets with asset 164677 crest override 23.30 m; Severnside N+S protected 81 of 81; newly flooded 22"
+    },
+    {
+      "check": "model_gauge_peak_error_nov2000",
+      "event_id": "nov2000",
+      "value": 0.448,
+      "reference": 0.0,
+      "note": "model gauge peak is +0.45 m high on nov2000; the 22.30 m registered crest is the fixed wall the demountable panels stand on and stays overtopped by 0.27 m even when calibration cuts the gauge error to +0.07 m, so the gauge overestimate is not the cause (inference)"
+    }
+  ],
+  "user_value": [],
+  "claims": [
+    {
+      "id": "C1",
+      "text": "The simulator reproduces the recorded November 2000 flood at Bewdley (CSI \u2265 0.60)",
+      "holds": true,
+      "numbers": "bewdley nov2000 full CSI 0.8260 (threshold 0.60)"
+    },
+    {
+      "id": "C2",
+      "text": "16 schemes are simulated in \u2264 3 s on an 8-core laptop",
+      "holds": false,
+      "numbers": "best 16x screen median 3.342 s on nixos (AMD Ryzen AI 9 HX PRO 370 w/ Radeon 890M, 24 cores); target <= 3.0 s"
+    },
+    {
+      "id": "C3",
+      "text": "With simulator feedback, the AI finds better feasible schemes than random search and NSGA-II at the same 128-simulation budget",
+      "holds": null,
+      "numbers": "B1 vs random: pending (best@128 none vs none, verified_best none vs none, wins 0/0); B1 vs nsga: pending (best@128 none vs none, verified_best none vs none, wins 0/0); B2 vs random: pending (best@128 none vs none, verified_best none vs none, wins 0/0); B2 vs nsga: pending (best@128 none vs none, verified_best none vs none, wins 0/0); B3 vs random: pending (best@128 none vs none, verified_best none vs none, wins 0/0); B3 vs nsga: pending (best@128 none vs none, verified_best none vs none, wins 0/0); C3 pending"
+    },
+    {
+      "id": "C4",
+      "text": "Ultra-fast reaches the same score \u2265 2\u00d7 sooner than standard Fireworks and \u2265 3\u00d7 sooner than Claude Opus 5.5",
+      "holds": null,
+      "numbers": "target none; standard: pending; frontier: pending; pending"
+    },
+    {
+      "id": "C5",
+      "text": "Every number on screen is re-simulated by `breakline verify` from committed logs",
+      "holds": null,
+      "numbers": "pending"
+    },
+    {
+      "id": "C6",
+      "text": "The top schemes keep their rank under roughness, bed and inflow uncertainty (robustness share reported)",
+      "holds": null,
+      "numbers": "pending"
+    },
+    {
+      "id": "C7",
+      "text": "In a team-run trial (two team members, not practising flood engineers), Breakline found an equal or better full-window-verified scheme with less active human time than manual exploration with the same simulator",
+      "holds": null,
+      "numbers": "not measured"
+    }
+  ]
+}

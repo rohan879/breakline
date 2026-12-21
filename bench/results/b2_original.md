@@ -1,6 +1,6 @@
 ### Original B2 — historical comparison
 
-The original November 2000 scenario with 30% uplift gave no protection in the team's preliminary checks. The table preserves the seed 0 results recorded in the P2-B2 and P3-B2 task log before the change. The original raw sessions were unavailable in this checkout. These figures are excluded from C3 and C4.
+The original November 2000 scenario with 30% uplift gave no protection in the team's preliminary checks. The table preserves the seed 0 results recorded in the earlier run log before the change. The original raw sessions were unavailable in this checkout. These figures are excluded from C3 and C4.
 
 | Arm | Feasible | Best screen score | Best full-window score |
 |---|---:|---:|---:|

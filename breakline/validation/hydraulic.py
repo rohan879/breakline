@@ -227,8 +227,10 @@ def hydraulic_checks(
             "value": None if gauge_error is None else round(gauge_error, 3),
             "reference": 0.0,
             "note": (
-                "model gauge peak is +0.45 m high on nov2000 (P2-A1); relevant to "
-                "the registered 22.30 m crest being overtopped (inference)"
+                "model gauge peak is +0.45 m high on nov2000; the 22.30 m registered "
+                "crest is the fixed wall the demountable panels stand on and stays "
+                "overtopped by 0.27 m even when calibration cuts the gauge error to "
+                "+0.07 m, so the gauge overestimate is not the cause (inference)"
             ),
         }
     )
