@@ -95,7 +95,7 @@ A live session writes `var/sessions/<session_id>/events.jsonl` and one compresse
 | Mode | Command | Needs | Used for |
 |---|---|---|---|
 | Live | `uv run breakline serve` plus `npm --prefix web run dev` | `FIREWORKS_API_KEY`; optional `ANTHROPIC_API_KEY`, `NEXUS_API_KEY` | Development, recording sessions |
-| Replay (static) | `npm --prefix web run build:replay`, deployed to Cloudflare Pages (`.github/workflows/pages.yml`) | Nothing | Judges, video |
+| Replay (static) | `npm --prefix web run build:replay`, served as static assets by Cloudflare Pages (`npx wrangler pages deploy web/dist`) | Nothing | Judges, video |
 | Verify | `uv run breakline verify web/public/replays/sessions/<session>` | Built engine only | Proves logged results are real |
 | Bench | `uv run breakline bench run bench/configs/ai_contribution.yaml` and `uv run breakline bench report` | Keys for AI arms; `report` needs none | Evidence tables |
 
