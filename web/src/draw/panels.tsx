@@ -123,7 +123,7 @@ export function BriefCard({ brief, areas }: { brief: Brief; areas: readonly Area
   const priority = areas.filter((a) => brief.priority_areas?.includes(a.id));
   return (
     <section aria-label="The brief" className="glass-dense w-[23rem] p-4">
-      <h2 className="label text-mist">The brief · your line must meet it</h2>
+      <h2 className="label text-mist">The brief · your scheme must meet it</h2>
       <ul className="mt-1 divide-y divide-glass-edge text-ui">
         <li className="flex gap-3 py-1.5">
           <span aria-hidden className="w-4 text-lumen">£</span>

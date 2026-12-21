@@ -277,7 +277,7 @@ function FloodChapter({
             <hr className="my-5 border-glass-edge" />
             <ValidationLine story={story} />
             <Link to="/turn" className={`${BTN_PRIMARY} mt-6`}>
-              Your turn: draw a defence <span aria-hidden>→</span>
+              Your turn: try a defence <span aria-hidden>→</span>
             </Link>
           </>
         ) : (

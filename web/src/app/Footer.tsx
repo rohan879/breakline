@@ -26,7 +26,8 @@ export function Footer({ siteId }: { siteId: string | null }) {
   }, [pathname, search, siteId]);
 
   return (
-    <footer className="px-12 pt-2 pb-5 text-[0.8125rem] leading-[1.4] text-mist [text-shadow:0_1px_8px_rgb(4_18_26/0.9)]">
+    // `relative` keeps the footer above chapter overlays (e.g. the Evidence scrim).
+    <footer className="relative px-12 pt-2 pb-5 text-[0.8125rem] leading-[1.4] text-mist [text-shadow:0_1px_8px_rgb(4_18_26/0.9)]">
       <p>{DISCLAIMER}</p>
       <p aria-label="Attribution">{lines.length === 0 ? "Attribution: —" : lines.join(" · ")}</p>
     </footer>

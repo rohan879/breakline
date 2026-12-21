@@ -129,7 +129,9 @@ export function EvidenceChapter({ sessionId, raceWith }: { sessionId: string; ra
 
   return (
     <ChapterFrame>
-      <section className="pointer-events-auto absolute top-0 left-12 w-[440px] animate-condense">
+      {/* Scrim: the plan view's water is pale blue under the left copy. */}
+      <div className="pointer-events-none fixed inset-y-0 left-0 w-[760px] bg-gradient-to-r from-abyss/85 via-abyss/55 to-transparent" />
+      <section className="pointer-events-auto absolute top-0 left-12 w-[440px] animate-condense [text-shadow:0_1px_12px_rgb(4_18_26/0.7)]">
         <p className="label text-mist">Chapter 5 · Evidence</p>
         <h1 className="mt-3 font-display text-chapter text-paper">Can you trust it?</h1>
         <p className="mt-4 text-lead text-paper">
