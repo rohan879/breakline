@@ -1,6 +1,6 @@
 # Benchmarks and claims
 
-What Breakline claims, what the committed results show, and how to reproduce them. Every number below is copied from `bench/results/summary.json` and `bench/results/REPORT.md`, which `uv run breakline bench report` regenerates from the committed result files in `bench/results/`. The report header for this version records `git_sha` `e9255c299b86eaa0a965727112bfec6b9ac31e5b` and `generated_utc` `2026-12-21T01:21:20.061139Z`.
+What Breakline claims, what the committed results show, and how to reproduce them. Every number below is copied from `bench/results/summary.json` and `bench/results/REPORT.md`, which `uv run breakline bench report` regenerates from the committed result files in `bench/results/`. The report header for this version records `git_sha` `520d684819d89080e6d7322739cadafd4f2ae94d` and `generated_utc` `2026-12-21T01:36:08.577046Z`.
 
 ## Claims C1–C7
 
@@ -10,11 +10,11 @@ What Breakline claims, what the committed results show, and how to reproduce the
 | **C2** 16 schemes are simulated in ≤ 3 s on an 8-core laptop | **no** | best 16× screen median 3.342 s on nixos (AMD Ryzen AI 9 HX PRO 370 w/ Radeon 890M, 24 cores); target ≤ 3.0 s |
 | **C3** With simulator feedback, the AI finds better feasible schemes than random search and NSGA-II at the same 128-simulation budget | **not measured for this submission** | the 3-seed benchmark was not run before submission |
 | **C4** Ultra-fast reaches the same score ≥ 2× sooner than standard Fireworks and ≥ 3× sooner than Claude Opus 5.5 | **not measured for this submission** | the 3-seed benchmark was not run before submission |
-| **C5** Every number on screen is re-simulated by `breakline verify` from committed logs | **not measured** | not measured |
+| **C5** Every number on screen is re-simulated by `breakline verify` from committed logs | **yes** | 4 verification reports, 0 mismatches (every session in the published replay) |
 | **C6** The top schemes keep their rank under roughness, bed and inflow uncertainty (robustness share reported) | **not measured for this submission** | the 3-seed benchmark was not run before submission |
 | **C7** In a team-run trial (two team members, not practising flood engineers), Breakline found an equal or better full-window-verified scheme with less active human time than manual exploration with the same simulator | **not measured** | not measured |
 
-C3, C4 and C6 are marked not measured for this submission because the 3-seed benchmark was not run before submission. C5 is not measured yet; verification results will be added when the replay bundles are exported. C7 is not measured because the trial was cancelled. The single-seed showcase sessions are reported below as observations, not as benchmark results.
+C3, C4 and C6 are marked not measured for this submission because the 3-seed benchmark was not run before submission. C5 holds: every session in the published replay was re-simulated with 0 mismatches. C7 is not measured because the trial was cancelled. The single-seed showcase sessions are reported below as observations, not as benchmark results.
 
 ## C1: validation against recorded floods
 
@@ -89,7 +89,14 @@ LLM microbenchmark: not measured for this submission.
 
 ## C5: verification
 
-C5: **not measured.** Verification results are added with the replay exports.
+C5: **yes.** Every session in the published replay (`web/public/replays/sessions/`) was re-simulated by `breakline verify`: 4 reports, 520 runs, 0 mismatches (`bench/results/verify_<session>.json`).
+
+| Session | Runs | Mismatches |
+|---|---:|---:|
+| `20bfd24361184d9489a510dbcd681bf0` (B1, Standard) | 130 | 0 |
+| `40173eee9c7949c19112828ee19f51ec` (B1, Ultra-fast) | 122 | 0 |
+| `bewdley-random-20261219T065245-6d4d` (B1, random search) | 134 | 0 |
+| `e21ce98c96c34dc18129135f473a628b` (Ironbridge, Ultra-fast) | 134 | 0 |
 
 `breakline verify` re-simulates every run in a session and compares the logged metrics and diagnostics. LLM outputs cannot be regenerated exactly, so verification covers the simulation and scoring of every logged scheme, not the proposals.
 

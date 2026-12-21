@@ -1,0 +1,34 @@
+{
+  "session_id": "40173eee9c7949c19112828ee19f51ec",
+  "created_utc": "2026-12-19T12:48:56.301169Z",
+  "site_id": "bewdley",
+  "brief": {
+    "site_id": "bewdley",
+    "event_id": "nov2000",
+    "climate_uplift_pct": 0.0,
+    "budget_gbp": 15000000.0,
+    "priority_areas": [
+      "beales_corner",
+      "severnside_north",
+      "severnside_south"
+    ],
+    "max_new_flooded_properties": 0,
+    "max_downstream_rise_m": 0.05,
+    "notes": ""
+  },
+  "arm": {
+    "arm_id": "ultrafast",
+    "provider": "fireworks",
+    "proposer_model": "accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast",
+    "feedback": true,
+    "escalation": true,
+    "max_session_usd": 1.5,
+    "rounds": 8,
+    "strategists": 4,
+    "schemes_per_call": 4,
+    "verify_top": 4,
+    "seed": 0
+  },
+  "status": "completed",
+  "title": "B1 Ultra-fast race:b1"
+}

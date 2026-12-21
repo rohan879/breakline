@@ -1,0 +1,159 @@
+{
+  "sites": [
+    {
+      "site_id": "bewdley",
+      "name": "Bewdley",
+      "river": "River Severn",
+      "validated": true,
+      "csi": 0.8260068439062911
+    },
+    {
+      "site_id": "ironbridge",
+      "name": "Ironbridge",
+      "river": "River Severn",
+      "validated": false,
+      "csi": 0.5165476963011032
+    }
+  ],
+  "sessions": [
+    {
+      "session_id": "bewdley-random-20261219T065245-6d4d",
+      "created_utc": "2026-12-19T06:52:45.541649Z",
+      "site_id": "bewdley",
+      "brief": {
+        "site_id": "bewdley",
+        "event_id": "nov2000",
+        "climate_uplift_pct": 0.0,
+        "budget_gbp": 15000000.0,
+        "priority_areas": [
+          "beales_corner",
+          "severnside_north",
+          "severnside_south"
+        ],
+        "max_new_flooded_properties": 0,
+        "max_downstream_rise_m": 0.05,
+        "notes": ""
+      },
+      "arm": {
+        "arm_id": "random",
+        "provider": "none",
+        "proposer_model": null,
+        "feedback": false,
+        "escalation": false,
+        "max_session_usd": 0.0,
+        "rounds": 8,
+        "strategists": 1,
+        "schemes_per_call": 16,
+        "verify_top": 4,
+        "seed": 0
+      },
+      "status": "completed",
+      "title": "Random baseline (seed 0)",
+      "hardware": null
+    },
+    {
+      "session_id": "e21ce98c96c34dc18129135f473a628b",
+      "created_utc": "2026-12-19T12:09:26.153308Z",
+      "site_id": "ironbridge",
+      "brief": {
+        "site_id": "ironbridge",
+        "event_id": "nov2000",
+        "climate_uplift_pct": 0.0,
+        "budget_gbp": 15000000.0,
+        "priority_areas": [
+          "wharfage",
+          "town_centre"
+        ],
+        "max_new_flooded_properties": 0,
+        "max_downstream_rise_m": 0.05,
+        "notes": ""
+      },
+      "arm": {
+        "arm_id": "ultrafast",
+        "provider": "fireworks",
+        "proposer_model": "accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast",
+        "feedback": true,
+        "escalation": true,
+        "max_session_usd": 1.5,
+        "rounds": 8,
+        "strategists": 4,
+        "schemes_per_call": 4,
+        "verify_top": 4,
+        "seed": 0
+      },
+      "status": "completed",
+      "title": "",
+      "hardware": null
+    },
+    {
+      "session_id": "40173eee9c7949c19112828ee19f51ec",
+      "created_utc": "2026-12-19T12:48:56.301169Z",
+      "site_id": "bewdley",
+      "brief": {
+        "site_id": "bewdley",
+        "event_id": "nov2000",
+        "climate_uplift_pct": 0.0,
+        "budget_gbp": 15000000.0,
+        "priority_areas": [
+          "beales_corner",
+          "severnside_north",
+          "severnside_south"
+        ],
+        "max_new_flooded_properties": 0,
+        "max_downstream_rise_m": 0.05,
+        "notes": ""
+      },
+      "arm": {
+        "arm_id": "ultrafast",
+        "provider": "fireworks",
+        "proposer_model": "accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast",
+        "feedback": true,
+        "escalation": true,
+        "max_session_usd": 1.5,
+        "rounds": 8,
+        "strategists": 4,
+        "schemes_per_call": 4,
+        "verify_top": 4,
+        "seed": 0
+      },
+      "status": "completed",
+      "title": "B1 Ultra-fast race:b1",
+      "hardware": null
+    },
+    {
+      "session_id": "20bfd24361184d9489a510dbcd681bf0",
+      "created_utc": "2026-12-20T11:52:30.252430Z",
+      "site_id": "bewdley",
+      "brief": {
+        "site_id": "bewdley",
+        "event_id": "nov2000",
+        "climate_uplift_pct": 0.0,
+        "budget_gbp": 15000000.0,
+        "priority_areas": [
+          "beales_corner",
+          "severnside_north",
+          "severnside_south"
+        ],
+        "max_new_flooded_properties": 0,
+        "max_downstream_rise_m": 0.05,
+        "notes": ""
+      },
+      "arm": {
+        "arm_id": "standard",
+        "provider": "fireworks",
+        "proposer_model": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
+        "feedback": true,
+        "escalation": false,
+        "max_session_usd": 1.5,
+        "rounds": 8,
+        "strategists": 4,
+        "schemes_per_call": 4,
+        "verify_top": 4,
+        "seed": 0
+      },
+      "status": "completed",
+      "title": "B1 Standard race:b1",
+      "hardware": null
+    }
+  ]
+}

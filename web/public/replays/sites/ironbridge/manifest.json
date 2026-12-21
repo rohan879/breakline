@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "site_id": "ironbridge",
+  "name": "Ironbridge",
+  "river": "River Severn",
+  "grid": {
+    "rows": 175,
+    "cols": 325,
+    "dx": 8.0,
+    "x0": 366000.0,
+    "y_top": 304200.0,
+    "crs": "EPSG:27700"
+  },
+  "render_grid": {
+    "rows": 700,
+    "cols": 1300,
+    "dx": 2.0,
+    "x0": 366000.0,
+    "y_top": 304200.0,
+    "crs": "EPSG:27700"
+  },
+  "boundaries": [
+    {
+      "edge": "W",
+      "start": 42,
+      "end": 48,
+      "kind": "inflow",
+      "free_slope": null
+    },
+    {
+      "edge": "E",
+      "start": 135,
+      "end": 139,
+      "kind": "free",
+      "free_slope": 0.000596
+    }
+  ],
+  "manning_n": 0.035,
+  "bed_depth_m": 1.6,
+  "initial_slope": 0.000596,
+  "active_max_z": 45.0,
+  "max_depth_m": 12.0,
+  "dt_s": 0.35,
+  "rating": {
+    "z0": 35.578,
+    "a": 0.2583661322611097,
+    "b": 0.5183587598561376
+  },
+  "gauge": {
+    "station_id": "2134",
+    "name": "Buildwas",
+    "xy": [
+      364555.0,
+      304405.0
+    ],
+    "level_datum_m_aod": 36.0
+  },
+  "climate_allowances": [
+    {
+      "label": "2050s central",
+      "uplift_pct": 15.0
+    },
+    {
+      "label": "2050s higher central",
+      "uplift_pct": 21.0
+    },
+    {
+      "label": "2050s upper end",
+      "uplift_pct": 38.0
+    },
+    {
+      "label": "2080s central",
+      "uplift_pct": 30.0
+    },
+    {
+      "label": "2080s higher central",
+      "uplift_pct": 40.0
+    },
+    {
+      "label": "2080s upper end",
+      "uplift_pct": 67.0
+    }
+  ],
+  "banks": [
+    {
+      "bank": "left",
+      "length_m": 2789.907
+    },
+    {
+      "bank": "right",
+      "length_m": 2773.694
+    }
+  ],
+  "setbacks_m": [
+    0,
+    16,
+    32,
+    64,
+    96
+  ],
+  "areas": [
+    {
+      "id": "wharfage",
+      "name": "The Wharfage",
+      "building_count": 44,
+      "property_count": 137,
+      "bank": "left",
+      "chainage_m": [
+        551.053,
+        1333.385
+      ]
+    },
+    {
+      "id": "town_centre",
+      "name": "Town centre",
+      "building_count": 34,
+      "property_count": 122,
+      "bank": "left",
+      "chainage_m": [
+        1290.235,
+        1933.661
+      ]
+    }
+  ],
+  "events": [
+    "nov2000",
+    "feb2020"
+  ],
+  "validation_events": [
+    "nov2000"
+  ],
+  "default_event": "nov2000",
+  "building_count": 1002,
+  "property_count": 1609,
+  "attribution": [
+    "Contains Environment Agency information \u00a9 Environment Agency and/or database right",
+    "Contains OS data \u00a9 Crown copyright and database right 2026"
+  ],
+  "limitations": [
+    "Unvalidated second site: only the Nov 2000 outline matches; no calibration is fitted.",
+    "Gauge level datum (36.0 m AOD) is the EA flood-monitoring stageScale.datum for station 2134; the Feb 2020 event has no recorded outline.",
+    "Defence assets 143094 and 143096 have no recorded crest: fallback 42.5 m AOD (median of the recorded crests).",
+    "Property counts are OS Open UPRN points inside buildings and include some non-dwellings."
+  ],
+  "built_utc": "2026-12-19T07:06:25Z"
+}

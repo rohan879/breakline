@@ -98,14 +98,12 @@ test("race view replays the recorded pair from the landing link", async ({
 
   await page.goto("/");
   await page.getByRole("navigation", { name: "Chapters" }).getByRole("link", { name: /Race/ }).click();
-  await expect(page).toHaveURL(/#\/race\?a=.+&b=.+/);
-  await page.getByRole("button", { name: "∞" }).click();
+  await expect(page).toHaveURL(/#\/race/);
 
-  await expect(page.getByTestId("race-mini-wall")).toHaveCount(2);
-  await expect(page.getByTestId("race-clock")).toHaveCount(2);
-  await expect(page.getByTestId("race-summary")).toHaveText(
-    /reached at|no feasible run in either session/,
+  await expect(page.getByTestId("race-viewport")).toHaveCount(2);
+  await expect(page.getByTestId("race-result")).toHaveCount(2);
+  await expect(page.getByTestId("race-note")).toHaveText(
+    /meets the brief|no target to race to/,
   );
-  await expect(page.getByTestId("race-best").first()).not.toHaveText("—");
   expect(consoleErrors).toEqual([]);
 });

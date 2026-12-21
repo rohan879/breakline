@@ -1,6 +1,6 @@
 {
-  "generated_utc": "2026-12-21T01:21:20.061139Z",
-  "git_sha": "e9255c299b86eaa0a965727112bfec6b9ac31e5b",
+  "generated_utc": "2026-12-21T01:36:08.577046Z",
+  "git_sha": "520d684819d89080e6d7322739cadafd4f2ae94d",
   "validation": [
     {
       "site_id": "bewdley",
@@ -127,7 +127,32 @@
   "speed": [],
   "llm_micro": [],
   "robustness": [],
-  "verification": [],
+  "verification": [
+    {
+      "session_id": "20bfd24361184d9489a510dbcd681bf0",
+      "runs": 130,
+      "mismatches": 0,
+      "ok": true
+    },
+    {
+      "session_id": "40173eee9c7949c19112828ee19f51ec",
+      "runs": 122,
+      "mismatches": 0,
+      "ok": true
+    },
+    {
+      "session_id": "bewdley-random-20261219T065245-6d4d",
+      "runs": 134,
+      "mismatches": 0,
+      "ok": true
+    },
+    {
+      "session_id": "e21ce98c96c34dc18129135f473a628b",
+      "runs": 134,
+      "mismatches": 0,
+      "ok": true
+    }
+  ],
   "cost_calibration": {
     "computed_gbp": 20100000.0,
     "reference_gbp": 29000000.0,
@@ -214,8 +239,8 @@
     {
       "id": "C5",
       "text": "Every number on screen is re-simulated by `breakline verify` from committed logs",
-      "holds": null,
-      "numbers": "pending"
+      "holds": true,
+      "numbers": "4 verification reports, 0 mismatches"
     },
     {
       "id": "C6",

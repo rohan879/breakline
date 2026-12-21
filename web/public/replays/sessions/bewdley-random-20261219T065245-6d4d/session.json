@@ -1,0 +1,34 @@
+{
+  "session_id": "bewdley-random-20261219T065245-6d4d",
+  "created_utc": "2026-12-19T06:52:45.541649Z",
+  "site_id": "bewdley",
+  "brief": {
+    "site_id": "bewdley",
+    "event_id": "nov2000",
+    "climate_uplift_pct": 0.0,
+    "budget_gbp": 15000000.0,
+    "priority_areas": [
+      "beales_corner",
+      "severnside_north",
+      "severnside_south"
+    ],
+    "max_new_flooded_properties": 0,
+    "max_downstream_rise_m": 0.05,
+    "notes": ""
+  },
+  "arm": {
+    "arm_id": "random",
+    "provider": "none",
+    "proposer_model": null,
+    "feedback": false,
+    "escalation": false,
+    "max_session_usd": 0.0,
+    "rounds": 8,
+    "strategists": 1,
+    "schemes_per_call": 16,
+    "verify_top": 4,
+    "seed": 0
+  },
+  "status": "completed",
+  "title": "Random baseline (seed 0)"
+}

@@ -1,7 +1,7 @@
 # Breakline benchmark report
 
-- generated_utc: 2026-12-21T01:21:20.061139Z
-- git_sha: e9255c299b86eaa0a965727112bfec6b9ac31e5b
+- generated_utc: 2026-12-21T01:36:08.577046Z
+- git_sha: 520d684819d89080e6d7322739cadafd4f2ae94d
 
 ## Claims
 
@@ -11,7 +11,7 @@
 | C2 | no | best 16x screen median 3.342 s on nixos (AMD Ryzen AI 9 HX PRO 370 w/ Radeon 890M, 24 cores); target <= 3.0 s |
 | C3 | pending | B1 vs random: pending (best@128 none vs none, verified_best none vs none, wins 0/0); B1 vs nsga: pending (best@128 none vs none, verified_best none vs none, wins 0/0); B2 vs random: pending (best@128 none vs none, verified_best none vs none, wins 0/0); B2 vs nsga: pending (best@128 none vs none, verified_best none vs none, wins 0/0); B3 vs random: pending (best@128 none vs none, verified_best none vs none, wins 0/0); B3 vs nsga: pending (best@128 none vs none, verified_best none vs none, wins 0/0); C3 pending |
 | C4 | pending | target none; standard: pending; frontier: pending; pending |
-| C5 | pending | pending |
+| C5 | yes | 4 verification reports, 0 mismatches |
 | C6 | pending | pending |
 | C7 | not measured | not measured |
 
@@ -92,7 +92,12 @@ pending
 
 ## Verification
 
-pending
+| Session | Runs | Mismatches | OK |
+| --- | --- | --- | --- |
+| 20bfd24361184d9489a510dbcd681bf0 | 130 | 0 | yes |
+| 40173eee9c7949c19112828ee19f51ec | 122 | 0 | yes |
+| bewdley-random-20261219T065245-6d4d | 134 | 0 | yes |
+| e21ce98c96c34dc18129135f473a628b | 134 | 0 | yes |
 
 ## Cost
 
