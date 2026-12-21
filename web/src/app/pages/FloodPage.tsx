@@ -383,7 +383,7 @@ function ValidationLine({ story }: { story: FloodStory }) {
     >
       {summary.validated ? (
         <>
-          <span className="font-semibold text-kept">✓ Validated</span>
+          <span className="font-semibold text-kept">✓ Checked</span>
           <span className="text-mist"> · the simulated extent matches the recorded outline · </span>
         </>
       ) : (

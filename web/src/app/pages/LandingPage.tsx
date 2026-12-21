@@ -100,7 +100,7 @@ export function LandingPage() {
         <div className="glass mt-10 rounded-[14px] px-5 py-4 text-ui">
           {summary.validated ? (
             <p title={csiNote}>
-              <span className="font-semibold text-kept">✓ Validated</span>
+              <span className="font-semibold text-kept">✓ Checked</span>
               <span className="ml-2.5 text-paper/90">
                 The simulated flood extent matches the recorded {event.label} outline.
               </span>

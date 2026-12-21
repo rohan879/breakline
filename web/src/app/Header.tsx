@@ -13,7 +13,7 @@ export function ValidationBadge({ site, long = false }: { site: SiteInfo; long?:
         title={`${csi}CSI is the share of the flooded area that the simulation and the recorded outline agree on. Details in Evidence.`}
         className="inline-flex items-center gap-1 rounded-full border border-kept/60 px-2.5 py-0.5 text-label text-kept"
       >
-        ✓ {long ? `Validated against the recorded ${event.label} flood` : "Validated against the recorded flood"}
+        ✓ {long ? `Checked against the recorded ${event.label} flood` : "Checked against the recorded flood"}
       </span>
     );
   }

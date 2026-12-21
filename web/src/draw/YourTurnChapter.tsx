@@ -65,7 +65,7 @@ export function YourTurnChapter({ siteId }: { siteId?: string | null }) {
   if (!data) {
     return (
       <div className="fixed left-12 top-[120px]">
-        <ChapterHeading eyebrow="Chapter 2 · Your turn" title="Raise the defences you already have." />
+        <ChapterHeading eyebrow="Chapter 2 · Your turn" title="Try Bewdley's real defence lines." />
         <p className="mt-6 text-ui text-mist" role="status">Loading the November 2000 flood…</p>
       </div>
     );
@@ -366,13 +366,13 @@ function Sandbox({ stage, data }: { stage: Stage | null; data: SandboxData }) {
             isEditing
               ? strengthen ? "Change your defences, and try again." : "Change your line, and try again."
               : strengthen
-                ? "Raise the defences you already have."
+                ? "Try Bewdley's real defence lines."
                 : "Draw a line the water can't cross."
           }
           lead={isEditing
             ? undefined
             : strengthen
-              ? `The pale blue film shows where water reached in ${data.event.label}. Pick the defences to raise, then run the real flood.`
+              ? `Pick the Environment Agency defence lines to put up, then run the ${data.event.label} flood again.`
               : `The pale blue film shows where water reached in ${data.event.label}. Place a wall or embankment, then run the real flood.`}
         />
         <div className="pointer-events-auto"><RunChips runs={runs} current={null} onPick={(n) => n && setView({ kind: "result", n })} /></div>

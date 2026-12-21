@@ -220,19 +220,17 @@ export function EvidenceChapter({ sessionId, raceWith }: { sessionId: string; ra
           />
         )}
 
-        {summary !== null && (
+        {summary !== null && (summary.failed || benchmarksReady) && (
           <Card
             question="Batch speed, robustness and cost benchmarks"
-            figure={summary.failed ? "Unavailable" : benchmarksReady ? "Published" : "Pending"}
+            figure={summary.failed ? "Unavailable" : "Published"}
             sentence={
               summary.failed
                 ? "The benchmark report could not be loaded."
-                : benchmarksReady
-                  ? "Every table links to its source file in the repository."
-                  : "Published here with their source files once the benchmark run completes."
+                : "Every table links to its source file in the repository."
             }
-            pending={!benchmarksReady}
-            sources={benchmarksReady ? [] : [["bench/results · not yet generated", null]]}
+            pending={summary.failed}
+            sources={[]}
           >
             {benchmarksReady && (
               <button type="button" onClick={() => setTablesOpen(true)} className="mt-3 rounded-full border border-glass-edge px-4 py-1.5 text-ui text-paper hover:border-lumen">

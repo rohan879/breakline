@@ -78,6 +78,22 @@ function timingNote(
   return "Neither model reached it.";
 }
 
+/**
+ * One line naming each arm's time waiting on the model, from the
+ * `session.completed` totals; null until both recordings carry them.
+ */
+export function llmNote(
+  a: SessionView | null,
+  b: SessionView | null,
+  nameA: string,
+  nameB: string,
+): string | null {
+  const la = a?.totals?.llm_s;
+  const lb = b?.totals?.llm_s;
+  if (la === undefined || lb === undefined) return null;
+  return `${nameA} spent ${secs(la)} waiting on the model, ${nameB} ${secs(lb)}.`;
+}
+
 export interface SideResult {
   /** Big figure: the time to target, "not reached", or the running clock. */
   figure: string;

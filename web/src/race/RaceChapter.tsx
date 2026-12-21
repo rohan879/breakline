@@ -12,7 +12,7 @@ import { searchCounts, searchLines } from "../session/search";
 import { prefersReducedMotion, useMaxDepth } from "../session/stageData";
 import { useStage } from "../stage/StageProvider";
 import type { StageLayer } from "../stage/types";
-import { raceNote, sideResult, targetProtected, type SideResult } from "./copy";
+import { llmNote, raceNote, sideResult, targetProtected, type SideResult } from "./copy";
 import { racePair, type RacePair, type RaceSummary } from "./model";
 import { createRaceStore } from "./store";
 
@@ -95,6 +95,7 @@ export function RaceChapter({ pair }: { pair: RacePair }) {
     summary !== null
       ? raceNote(summary, nameA, nameB, feasibleA, feasibleB, targetProtected(summary.target, s.finalA, s.finalB))
       : null;
+  const llm = summary !== null ? llmNote(s.finalA, s.finalB, nameA, nameB) : null;
   const maxT = Math.max(s.endA, s.endB);
   const done = s.load === "done";
 
@@ -106,9 +107,14 @@ export function RaceChapter({ pair }: { pair: RacePair }) {
         <p className="mx-auto mt-2 max-w-[1400px] text-lead text-mist" data-testid="race-note">
           {note ?? "Loading both recordings…"}
         </p>
+        {llm !== null && (
+          <p className="mt-1 text-ui text-mist" data-testid="race-llm">
+            {llm}
+          </p>
+        )}
       </header>
 
-      <div className="absolute inset-x-8 top-[140px] bottom-[240px] grid grid-cols-2 gap-4">
+      <div className="absolute inset-x-8 top-[164px] bottom-[240px] grid grid-cols-2 gap-4">
         <Viewport
           side="a"
           info={s.infoA}

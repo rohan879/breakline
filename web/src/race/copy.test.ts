@@ -1,7 +1,30 @@
 import { describe, expect, it } from "vitest";
 
-import { raceNote, sideResult } from "./copy";
+import { initialSessionView, type SessionView } from "../lib/reducer";
+import { llmNote, raceNote, sideResult } from "./copy";
 import type { RaceSummary } from "./model";
+
+function withLlmS(llmS: number | undefined): SessionView {
+  const view = initialSessionView();
+  if (llmS === undefined) return view;
+  return {
+    ...view,
+    totals: { runs: 1, rounds: 1, llm_calls: 1, llm_s: llmS, sim_s: 1, tokens_in: 0, tokens_out: 0, cost_usd: {} },
+  };
+}
+
+describe("race model-wait line (WEB §4.5)", () => {
+  it("names each arm's time waiting on the model from session.completed totals", () => {
+    expect(llmNote(withLlmS(13.513), withLlmS(24.201), "Ultra-fast", "Standard")).toBe(
+      "Ultra-fast spent 13.5 s waiting on the model, Standard 24.2 s.",
+    );
+  });
+
+  it("is omitted until both recordings have completed totals", () => {
+    expect(llmNote(withLlmS(13.5), withLlmS(undefined), "Ultra-fast", "Standard")).toBeNull();
+    expect(llmNote(null, withLlmS(24.2), "Ultra-fast", "Standard")).toBeNull();
+  });
+});
 
 describe("race note (WEB §4.5)", () => {
   it("says in plain words what the target protects and who reached it", () => {
