@@ -1,6 +1,6 @@
 # Breakline
 
-Breakline is a screening tool for early flood-defence options appraisal. Ask "protect these properties, within this budget, without making flooding worse elsewhere" for a real town that really flooded — Bewdley on the River Severn — and watch an AI propose 16 defence schemes at a time while a C++ flood simulator checks every one against the real flood, in seconds. Every scheme gets a verdict, a reason and a cost, and the shortlist goes to an accredited model and a qualified engineer.
+Breakline lets a flood engineer test a defence idea against a real recorded flood in two seconds instead of waiting for a full model run, and shows who stays dry, what it costs and why it fails. Ask "protect these properties, within this budget, without making flooding worse elsewhere" for a real town that really flooded — Bewdley on the River Severn — and watch an AI propose 16 defence schemes at a time while a C++ flood simulator checks every one against the real flood, in seconds. Every scheme gets a verdict, a reason and a cost, and the shortlist goes to an accredited model and a qualified engineer.
 
 ![Breakline landing page: a 3D view of Bewdley on the River Severn under a dark sky, with the question "When the Severn rises, which homes stay dry?", a "Validated against the recorded flood" badge and buttons "Enter Bewdley" and "Choose a site".](media/breakline.jpg)
 
@@ -12,10 +12,11 @@ From the committed result files in `bench/results/` (`uv run breakline bench rep
 
 | Result | Value | Overlay |
 |---|---|---|
-| Validation, Bewdley November 2000 (full event window) | CSI **0.8260** (hit rate 0.9834, false-alarm ratio 0.1623); threshold 0.60 | <img src="web/public/evidence/validation_bewdley_nov2000.png" width="220" alt="Validation overlay for Bewdley, November 2000: green cells are flooded by both the simulation and the recorded outline (hit), red cells are flooded by the simulation only (false alarm), and blue cells are in the recorded outline but not flooded by the simulation (missed); CSI 0.8260."> |
+| Simulation speed, Bewdley screen window, 16 schemes in parallel | median **3.34 s** wall time for the batch of 16 (16 workers, 5 repetitions; p95 3.37 s) on a 24-core AMD Ryzen AI 9 HX PRO 370 | |
+| Solver parity, 16 compiled schemes on Bewdley November 2000 | Wet-extent IoU **0.9989–1.0000** (median 0.9995, target ≥ 0.99) against LISFLOOD-FP 8.1.0; mean depth difference 1.9 mm (range 0.6–2.7 mm) | |
+| Validation, Bewdley November 2000 (full event window) | CSI **0.8260** (hit rate 0.9834, false-alarm ratio 0.1623; a flat plane scores 0.853); threshold 0.60 | <img src="web/public/evidence/validation_bewdley_nov2000.png" width="220" alt="Validation overlay for Bewdley, November 2000: green cells are flooded by both the simulation and the recorded outline (hit), red cells are flooded by the simulation only (false alarm), and blue cells are in the recorded outline but not flooded by the simulation (missed); CSI 0.8260."> |
 | Validation, Bewdley October 1998 | CSI 0.6314 | |
 | Validation, Ironbridge November 2000 | CSI 0.5165 — below the 0.60 threshold, so Ironbridge is shown as not validated | |
-| Simulation speed, Bewdley screen window, 16 schemes in parallel | median **3.34 s** wall time for the batch of 16 (16 workers, 5 repetitions; p95 3.37 s) on a 24-core AMD Ryzen AI 9 HX PRO 370 | |
 | What the AI found, showcase brief (Bewdley, November 2000, £15M, three priority areas, no newly flooded properties) | Ultra-fast: **1 feasible of 46 simulated**, protecting 0 properties · Standard: **0 feasible of 51** | |
 | Cost calibration, Environment Agency all-assets scheme (November 2000) | £20.1M computed vs £29M reference | |
 
@@ -56,7 +57,7 @@ In a second terminal:
 npm --prefix web run dev  # then open http://localhost:5173
 ```
 
-Live AI search needs a Fireworks API key (`FIREWORKS_API_KEY`). Brief parsing and the engineer's memo use Nexus Auto when `NEXUS_API_KEY` is set; escalation to Claude uses `ANTHROPIC_API_KEY`. Without keys the replay site and the sandbox still work.
+Live AI search needs a Fireworks API key (`FIREWORKS_API_KEY`). Brief parsing and the engineer's memo use Nexus Auto when `NEXUS_API_KEY` is set; escalation to Claude uses `ANTHROPIC_API_KEY`. Without keys the replay site and the sandbox still work. In the recorded showcase sessions neither escalation nor the memo was exercised: both escalation calls failed because `ANTHROPIC_API_KEY` was not set, and both sessions ended with no memo.
 
 Tests: `uv run pytest -q` and `npm --prefix web test`.
 

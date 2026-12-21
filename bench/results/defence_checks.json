@@ -1,0 +1,171 @@
+{
+  "site_id": "bewdley",
+  "feb2020_defended": {
+    "command": "uv run python scripts/checks/e5_feb2020.py",
+    "session_command": "uv run breakline baseline ea --brief bench/briefs/B3.json --before 2010",
+    "session_id": "bewdley-ea-20261221T011123-d31d",
+    "event_id": "feb2020",
+    "window": "screen",
+    "no_defences": {
+      "flooded_properties": 163,
+      "protected_properties": 0,
+      "newly_flooded_properties": 0,
+      "by_area": {
+        "severnside_north": {
+          "flooded": 58,
+          "total": 58
+        },
+        "severnside_south": {
+          "flooded": 23,
+          "total": 23
+        },
+        "load_street": {
+          "flooded": 0,
+          "total": 40
+        },
+        "beales_corner": {
+          "flooded": 26,
+          "total": 34
+        }
+      }
+    },
+    "ea_pre_2010_defences": {
+      "flooded_properties": 103,
+      "protected_properties": 81,
+      "newly_flooded_properties": 21,
+      "by_area": {
+        "severnside_north": {
+          "flooded": 0,
+          "total": 58
+        },
+        "severnside_south": {
+          "flooded": 0,
+          "total": 23
+        },
+        "load_street": {
+          "flooded": 0,
+          "total": 40
+        },
+        "beales_corner": {
+          "flooded": 26,
+          "total": 34
+        }
+      }
+    },
+    "flat_plane": {
+      "flooded_properties": 139,
+      "by_area": {
+        "severnside_north": {
+          "flooded": 58,
+          "total": 58
+        },
+        "severnside_south": {
+          "flooded": 0,
+          "total": 23
+        },
+        "load_street": {
+          "flooded": 0,
+          "total": 40
+        },
+        "beales_corner": {
+          "flooded": 26,
+          "total": 34
+        }
+      }
+    },
+    "note": "Pre-2010 EA defences use the pack crests (asset 164677 at the 23.30 m deployed-panel crest). There is no recorded 2020 outline in the site pack, so this is a pattern match by area, not a scored extent."
+  },
+  "nov2000_registered_crest": {
+    "command": "uv run python scripts/checks/e2c_ea.py",
+    "rows": [
+      {
+        "manning_n": 0.035,
+        "bed_offset_m": 0.0,
+        "registered_crest_protected_properties": 0,
+        "registered_crest_overtopping_m": 0.51,
+        "override_crest_protected_properties": 81
+      },
+      {
+        "manning_n": 0.03,
+        "bed_offset_m": 1.0,
+        "registered_crest_protected_properties": 0,
+        "registered_crest_overtopping_m": 0.4,
+        "override_crest_protected_properties": 81
+      },
+      {
+        "manning_n": 0.025,
+        "bed_offset_m": 1.5,
+        "registered_crest_protected_properties": 0,
+        "registered_crest_overtopping_m": 0.35,
+        "override_crest_protected_properties": 81
+      },
+      {
+        "manning_n": 0.02,
+        "bed_offset_m": 3.0,
+        "registered_crest_protected_properties": 0,
+        "registered_crest_overtopping_m": 0.27,
+        "override_crest_protected_properties": 81
+      }
+    ],
+    "note": "Even at the deepest, roughest calibration (n = 0.020, bed +3.0 m) the registered 22.30 m crest is overtopped; the pack 23.30 m crest protects 81 of 81 Severnside properties in every row."
+  },
+  "nov2000_newly_flooded": {
+    "command": "uv run python scripts/checks/e3_newly.py",
+    "event_id": "nov2000",
+    "window": "screen",
+    "scheme": "EA defences before 2010 at pack crests (23.30 m); the script uses the equivalent Severnside North + South template raise of 0.1 m (identical result)",
+    "newly_flooded_properties": 21,
+    "newly_flooded_buildings": [
+      {
+        "building": 28,
+        "properties": 1,
+        "cells_in_recorded_nov2000_outline": "0/7",
+        "baseline_margin_m": 0.011
+      },
+      {
+        "building": 94,
+        "properties": 1,
+        "cells_in_recorded_nov2000_outline": "0/7",
+        "baseline_margin_m": 0.04
+      },
+      {
+        "building": 304,
+        "properties": 1,
+        "cells_in_recorded_nov2000_outline": "0/6",
+        "baseline_margin_m": 0.015
+      },
+      {
+        "building": 460,
+        "properties": 18,
+        "cells_in_recorded_nov2000_outline": "14/14",
+        "baseline_margin_m": 0.004
+      }
+    ],
+    "dry_buildings_within_5cm_of_threshold": {
+      "buildings": 5,
+      "properties": 48
+    },
+    "wall_rows": [
+      138,
+      159
+    ],
+    "wall_share_of_channel_plus_wall_width_median": 0.111,
+    "channel_rise_m_by_16row_block": [
+      0.11,
+      0.117,
+      0.123,
+      0.131,
+      0.144,
+      0.158,
+      0.173,
+      0.186,
+      0.181,
+      0.027
+    ],
+    "channel_rise_m_range_upstream_to_wall": [
+      0.11,
+      0.19
+    ],
+    "note": "Building 460 is wholly inside the recorded November 2000 outline and is missed by the baseline by 4 mm; the other three buildings are single properties outside the outline and within 4 cm of the threshold."
+  }
+}
