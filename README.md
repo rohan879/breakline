@@ -12,7 +12,7 @@ From the committed result files in `bench/results/` (`uv run breakline bench rep
 
 | Result | Value | Overlay |
 |---|---|---|
-| Simulation speed, Bewdley screen window, 16 schemes in parallel | median **3.34 s** wall time for the batch of 16 (16 workers, 5 repetitions; p95 3.37 s) on a 24-core AMD Ryzen AI 9 HX PRO 370 | |
+| Simulation speed, Bewdley screen window, 16 schemes in parallel | median **3.34 s** wall time for the batch of 16 (16 workers, 5 repetitions; p95 3.37 s) on a 12-core (24-thread) AMD Ryzen AI 9 HX PRO 370 | |
 | Solver parity, 16 compiled schemes on Bewdley November 2000 | Wet-extent IoU **0.9989–1.0000** (median 0.9995, target ≥ 0.99) against LISFLOOD-FP 8.1.0; mean depth difference 1.9 mm (range 0.6–2.7 mm) | |
 | Validation, Bewdley November 2000 (full event window) | CSI **0.8260** (hit rate 0.9834, false-alarm ratio 0.1623; a flat plane scores 0.853); threshold 0.60 | <img src="web/public/evidence/validation_bewdley_nov2000.png" width="220" alt="Validation overlay for Bewdley, November 2000: green cells are flooded by both the simulation and the recorded outline (hit), red cells are flooded by the simulation only (false alarm), and blue cells are in the recorded outline but not flooded by the simulation (missed); CSI 0.8260."> |
 | Validation, Bewdley October 1998 | CSI 0.6314 | |

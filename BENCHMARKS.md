@@ -7,7 +7,7 @@ What Breakline claims, what the committed results show, and how to reproduce the
 | Claim | Holds | Numbers |
 |---|---|---|
 | **C1** The simulator reproduces the recorded November 2000 flood at Bewdley (CSI ≥ 0.60) | **yes** | bewdley nov2000 full CSI 0.8260 (threshold 0.60) |
-| **C2** 16 schemes are simulated in ≤ 3 s on an 8-core laptop | **no** | best 16× screen median 3.342 s on nixos (AMD Ryzen AI 9 HX PRO 370 w/ Radeon 890M, 24 cores); target ≤ 3.0 s |
+| **C2** 16 schemes are simulated in ≤ 3 s on an 8-core laptop | **no** | best 16× screen median 3.342 s on nixos (AMD Ryzen AI 9 HX PRO 370 w/ Radeon 890M, 12 cores, 24 threads); target ≤ 3.0 s |
 | **C3** With simulator feedback, the AI finds better feasible schemes than random search and NSGA-II at the same 128-simulation budget | **not measured for this submission** | the 3-seed benchmark was not run before submission |
 | **C4** Ultra-fast reaches the same score ≥ 2× sooner than standard Fireworks and ≥ 3× sooner than Claude Opus 5.5 | **not measured for this submission** | the 3-seed benchmark was not run before submission |
 | **C5** Every number on screen is re-simulated by `breakline verify` from committed logs | **yes** | 4 verification reports, 0 mismatches (every session in the published replay) |
@@ -47,14 +47,14 @@ The November 2000 Bewdley event passes the CSI ≥ 0.60 rule. The flat plane sco
 
 16 schemes simulated in parallel on the Bewdley screen window, 5 repetitions per host. Hardware is stated for every timing.
 
-| Site | CPU | Cores | n | Window | Median (s) | p95 (s) |
+| Site | CPU | Logical CPUs | n | Window | Median (s) | p95 (s) |
 |---|---|---:|---:|---|---:|---:|
 | bewdley | Apple M1 Pro | 8 | 16 | screen | 10.433 | 11.019 |
 | bewdley | Intel(R) Core(TM) Ultra 9 285H | 16 | 16 | screen | 6.685 | 7.409 |
 | bewdley | Apple M1 | 8 | 16 | screen | 15.611 | 17.082 |
 | bewdley | AMD Ryzen AI 9 HX PRO 370 w/ Radeon 890M | 24 | 16 | screen | 3.342 | 3.367 |
 
-The target was a median ≤ 3.0 s on an 8-core laptop. The fastest host tested (24 cores) reached 3.342 s; the two 8-core machines reached 10.433 s and 15.611 s. C2 does not hold.
+The target was a median ≤ 3.0 s on an 8-core laptop. The fastest host tested (12 cores, 24 threads) reached 3.342 s; the two 8-core machines reached 10.433 s and 15.611 s. C2 does not hold.
 
 ## C3: AI contribution
 
